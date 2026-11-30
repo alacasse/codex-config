@@ -7,11 +7,15 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import NotRequired, TypedDict, cast
+from urllib.parse import urlsplit
 
 
 STATE_RELATIVE_PATH = Path("codex-config/installed-features.json")
@@ -60,11 +64,18 @@ class FeatureRecord(TypedDict, total=False):
     links: list[LinkRecord]
 
 
+class SkillDistribution(TypedDict):
+    repository: str
+    revision: str
+    skills: list[str]
+
+
 class Manifest(TypedDict):
     """Validated installer manifest."""
 
     schema_version: int
     features: dict[str, FeatureRecord]
+    skill_distribution: NotRequired[SkillDistribution]
 
 
 class InstalledFeatureRecord(TypedDict, total=False):
@@ -187,9 +198,120 @@ def load_manifest(path: Path) -> Manifest:
     if data.get("schema_version") != 1:
         raise InstallError("unsupported manifest schema_version; expected 1")
     features = data.get("features")
-    if not isinstance(features, dict) or not features:
+    if not isinstance(features, dict):
+        raise InstallError("manifest must contain a features object")
+    expand_skill_distribution(data)
+    if not features:
         raise InstallError("manifest must contain a non-empty features object")
     return cast(Manifest, data)
+
+
+def expand_skill_distribution(data: dict[str, object]) -> None:
+    """Expand the pinned skill inventory without touching its Git cache."""
+    distribution = data.get("skill_distribution")
+    if distribution is None:
+        return
+    if not isinstance(distribution, dict):
+        raise InstallError("skill_distribution must be an object")
+    distribution = cast(dict[str, object], distribution)
+    repository = distribution.get("repository")
+    revision = distribution.get("revision")
+    names = distribution.get("skills")
+    if not isinstance(repository, str):
+        raise InstallError("skill_distribution repository must be an HTTPS URL")
+    try:
+        parsed_repository = urlsplit(repository)
+        valid_repository = parsed_repository.scheme == "https" and bool(parsed_repository.hostname)
+    except ValueError:
+        valid_repository = False
+    if not valid_repository:
+        raise InstallError("skill_distribution repository must be an HTTPS URL")
+    if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+        raise InstallError(
+            "skill_distribution revision must be a 40-character lowercase commit SHA"
+        )
+    if not isinstance(names, list) or not all(
+        isinstance(name, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
+        for name in cast(list[object], names)
+    ):
+        raise InstallError("skill_distribution skills must be a list of simple skill names")
+    names = cast(list[str], names)
+    if len(names) != len(set(names)):
+        raise InstallError("skill_distribution contains duplicate skill names")
+    features = cast(dict[str, FeatureRecord], data["features"])
+    for name in names:
+        generated: FeatureRecord = {
+            "version": revision,
+            "owner": repository,
+            "description": f"Upstream skill {name}.",
+            "links": [{
+                "source": f".skill-sources/{revision}/skills/{name}",
+                "target": f"skills/{name}",
+            }],
+        }
+        if name in features:
+            raise InstallError(f"duplicate skill feature: {name}")
+        features[name] = generated
+
+
+def distributed_names(manifest: Manifest) -> list[str]:
+    distribution = manifest.get("skill_distribution")
+    return distribution["skills"] if distribution else []
+
+
+def ensure_skill_sources(repo_root: Path, manifest: Manifest, names: list[str]) -> None:
+    distribution = manifest.get("skill_distribution")
+    if not distribution:
+        return
+    selected = set(names).intersection(distribution["skills"])
+    if not selected:
+        return
+    revision = distribution["revision"]
+    cache_root = repo_root / ".skill-sources"
+    checkout = cache_root / revision
+    if cache_root.is_symlink() or checkout.is_symlink():
+        raise InstallError(f"skill cache must not be a symlink: {checkout}")
+
+    def git(directory: Path, *args: str) -> str:
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(directory), *args], check=True,
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+        except (OSError, subprocess.CalledProcessError) as exc:
+            detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+            raise InstallError(f"cannot prepare pinned skills: {detail.strip()}") from exc
+        return result.stdout.strip()
+
+    if not checkout.exists():
+        cache_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".fetch-", dir=cache_root) as temporary:
+            staging = Path(temporary) / "checkout"
+            staging.mkdir()
+            git(staging, "init", "--quiet")
+            git(staging, "fetch", "--depth=1", distribution["repository"], revision)
+            git(staging, "checkout", "--detach", "--quiet", revision)
+            try:
+                staging.rename(checkout)
+            except OSError as exc:
+                # A concurrent installer may have published the same immutable revision.
+                if not checkout.is_dir() or checkout.is_symlink():
+                    raise InstallError(f"cannot publish pinned skills: {checkout}") from exc
+    if git(checkout, "rev-parse", "--show-toplevel") != str(checkout.resolve()):
+        raise InstallError(f"skill cache is not an independent checkout: {checkout}")
+    if git(checkout, "rev-parse", "HEAD") != revision:
+        raise InstallError(f"skill cache has a different revision: {checkout}")
+    if git(checkout, "status", "--porcelain", "--untracked-files=all"):
+        raise InstallError(f"skill cache has working changes: {checkout}")
+    for name in sorted(selected):
+        skill = checkout / "skills" / name
+        if not (skill / "SKILL.md").is_file():
+            raise InstallError(f"pinned skill is missing SKILL.md: {skill}")
+        for path in [skill, *skill.rglob("*")]:
+            try:
+                path.resolve().relative_to(checkout.resolve())
+            except (ValueError, RuntimeError) as exc:
+                raise InstallError(f"pinned skill path escapes checkout: {path}") from exc
 
 
 def selected_feature_names(args: Arguments, manifest: Manifest) -> list[str]:
@@ -363,7 +485,7 @@ def validate_manifest(repo_root: Path, manifest: Manifest) -> None:
             source = validate_relative_path(source_value, "source")
             target = validate_relative_path(target_value, "target")
             source_path = repo_root / source
-            if not source_path.exists():
+            if not source_path.exists() and name not in distributed_names(manifest):
                 raise InstallError(f"source does not exist: {source_path}")
             resolved_source = source_path.resolve()
             try:
@@ -652,8 +774,9 @@ def preflight_link(
     previous_source: Path | None,
     force: bool,
     reserved: set[Path],
+    allow_missing: bool = False,
 ) -> PlannedLink:
-    if not source.exists():
+    if not source.exists() and not allow_missing:
         raise InstallError(f"source does not exist: {source}")
 
     if target_matches(target, source):
@@ -726,6 +849,8 @@ def install_features(
         raise InstallError(
             "stale managed links are recorded; run --status and --prune before installing"
         )
+    if not dry_run:
+        ensure_skill_sources(repo_root, manifest, names)
     installed_features: dict[str, InstalledFeatureRecord] = {}
     feature_messages: dict[str, str] = {}
     prepared_links: dict[str, list[tuple[Path, Path, Path | None]]] = {}
@@ -781,6 +906,7 @@ def install_features(
                 previous_source=previous_source,
                 force=force,
                 reserved=reserved_paths,
+                allow_missing=dry_run and name in distributed_names(manifest),
             )
             for source, target, previous_source in prepared_links[name]
         ]

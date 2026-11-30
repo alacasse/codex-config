@@ -13,6 +13,7 @@ The repository configures Codex; it does not implement a task-execution runtime.
   override;
 - ownership inspection for repository-managed Codex paths;
 - read-only investigation, general review, and import-topology review agents;
+- distribution of selected skills from a pinned upstream Git revision;
 - completion-notification resources with the active `Stop` hook disabled;
 - compact repository-specific issue and triage configuration.
 
@@ -45,7 +46,7 @@ List or select features:
 ```
 
 The manifest at `codex-features.json` is the source of truth for feature names,
-versions, dependencies, and repo-owned source-to-target links. Default-enabled
+versions, dependencies, skill selection, and installation targets. Default-enabled
 features install unless `--feature` or `--all` selects another set.
 
 Targets are symlinks. Existing real files and foreign symlinks are preserved;
@@ -58,55 +59,30 @@ The repository root `AGENTS.md` contains development instructions for this
 repository. The separate `global/AGENTS.md` is installed as the Codex-home
 `AGENTS.md`, so repository paths and policies do not leak into other projects.
 
-## Skills from alacasse/skills
+## Distributed skills
 
-The reusable `port-by-contract`, `test-quality-review`, and `dead-surface-audit`
-skills are maintained in [alacasse/skills](https://github.com/alacasse/skills),
-under `skills/<name>`. They are installed separately and are no longer features
-of this repository. Their instructions and capabilities are retained there.
+The default install and `--all` install the skills listed in
+`skill_distribution.skills` in `codex-features.json`. The list includes
+`dead-surface-audit`, `port-by-contract`, and `test-quality-review`.
+`cvgen-reference` is available independently from the upstream repository.
 
-Use Codex's bundled `$skill-installer`, or its helper directly:
-
-```bash
-python "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-installer/scripts/install-skill-from-github.py" \
-  --repo alacasse/skills \
-  --path skills/port-by-contract skills/test-quality-review skills/dead-surface-audit
-```
-
-The `reviewer` agent retains its conditional use of `$test-quality-review`.
-For a fresh installation of that agent, install its skill as well:
+Install an individual skill or install the agents with their review skill:
 
 ```bash
+./install.sh --feature port-by-contract
 ./install.sh --feature custom-agents
-python "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-installer/scripts/install-skill-from-github.py" \
-  --repo alacasse/skills --path skills/test-quality-review
 ```
 
-### Migrate existing managed skill links
+The first install that needs a skill uses Git to fetch the pinned commit and
+stores it under `.skill-sources/<revision>/` in this checkout. Keep that
+directory in place while installed skills link to it. Subsequent installs can
+reuse the same revision offline. `--dry-run` previews the links without
+fetching. Start a new Codex session to discover newly installed skills.
 
-Before replacing an existing installation, make sure the new repository and
-required skill paths are accessible. Keep existing skills available until you
-can complete the migration. From this updated checkout, inspect the old managed
-links and preview their removal:
-
-```bash
-./install.sh --status
-./install.sh --prune --dry-run
-```
-
-Check every proposed removal: `--prune` covers all stale managed links, not just
-these three skills. When the preview matches the intended cleanup, run
-`./install.sh --prune`, then install the skills from `alacasse/skills` with the
-helper above. Use the same `CODEX_HOME` for both tools, or pass the same explicit
-home to `install.sh --codex-home` and `<home>/skills` to the helper's `--dest`.
-Do not use `--force` or delete an unfamiliar destination to bypass a conflict.
-
-Pruning removes only links matching the previous installed state. If a skill
-has already been retargeted or replaced by a real directory, pruning preserves
-it and stops before making changes. Inspect and back up that destination before
-resolving the conflict; do not remove it blindly. The skill helper also refuses
-an existing destination. Verify the three installed `SKILL.md` files and start
-a new session to refresh discovery.
+Edit skill content in [alacasse/skills](https://github.com/alacasse/skills).
+To distribute an upstream update, change `skill_distribution.revision` to its
+full commit SHA and rerun the installer. To change the selection, edit
+`skill_distribution.skills`. Adding a skill upstream alone does not install it.
 
 ## Project documentation roots
 

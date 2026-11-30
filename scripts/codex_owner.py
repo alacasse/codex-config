@@ -9,6 +9,19 @@ import os
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .install_codex_config import (
+        load_manifest as load_install_manifest,
+        load_state,
+        previous_source_for_link,
+    )
+else:
+    from install_codex_config import (
+        load_manifest as load_install_manifest,
+        load_state,
+        previous_source_for_link,
+    )
+
 
 MANIFEST_NAME = "codex-features.json"
 
@@ -43,7 +56,7 @@ def repo_root_from_args(value: str | None) -> Path:
 
 
 def load_manifest(repo_root: Path) -> dict[str, Any]:
-    return json.loads((repo_root / MANIFEST_NAME).read_text(encoding="utf-8"))
+    return dict(load_install_manifest(repo_root / MANIFEST_NAME))
 
 
 def resolve_loose(path: Path) -> Path:
@@ -110,14 +123,33 @@ def build_owned_links(
     repo_root: Path, codex_home: Path, manifest: dict[str, Any]
 ) -> list[dict[str, Any]]:
     links: list[dict[str, Any]] = []
+    state = load_state(codex_home)
     for feature_name, feature in manifest.get("features", {}).items():
         for link in feature.get("links", []):
             source = resolve_loose(repo_root / link["source"])
             target = absolute_loose(codex_home / link["target"])
+            previous_source = None
+            previous_version = None
+            if feature.get("owner") and state.get("repo_root") == str(repo_root):
+                recorded = previous_source_for_link(state, feature_name, Path(link["target"]))
+                record = state.get("features", {}).get(feature_name, {})
+                revision = record.get("version", "")
+                expected = repo_root / ".skill-sources" / revision / "skills" / feature_name
+                if (
+                    len(revision) == 40
+                    and all(c in "0123456789abcdef" for c in revision)
+                    and recorded == expected
+                    and recorded != source
+                ):
+                    previous_source = recorded
+                    previous_version = revision
             links.append(
                 {
                     "feature": feature_name,
                     "version": feature.get("version", "unversioned"),
+                    "content_owner": feature.get("owner", "codex-config"),
+                    "previous_source": previous_source,
+                    "previous_version": previous_version,
                     "source": source,
                     "target": target,
                 }
@@ -133,31 +165,59 @@ def inspect_path(path: Path, links: list[dict[str, Any]], repo_root: Path) -> di
     for link in links:
         source = link["source"]
         target = link["target"]
+        installed_source = source
+        installed_version = link["version"]
+        status, reason = installed_status(target, source)
+        previous_source = link.get("previous_source")
+        if status != "linked" and previous_source is not None:
+            previous_status, _ = installed_status(target, previous_source)
+            if previous_status == "linked":
+                installed_source = previous_source
+                installed_version = link["previous_version"]
+                status = "linked_previous_revision"
+                reason = "Target is linked to its recorded installed revision; the manifest pin has changed."
         path_in_source = contains_path(source, original_absolute) or contains_path(
             source, resolved
         )
         path_in_target = contains_path(target, original_absolute)
+        if status == "linked_previous_revision":
+            path_in_source = path_in_source or contains_path(installed_source, resolved)
         if path_in_source or path_in_target:
-            status, reason = installed_status(target, source)
-            installed_owner = "codex-config" if status == "linked" else None
-            owner = "codex-config" if path_in_source or installed_owner else None
-            owned = owner == "codex-config"
+            installed_owner = (
+                "codex-config" if status in ("linked", "linked_previous_revision")
+                and contains_path(installed_source, resolved) else None
+            )
+            content_owner = link["content_owner"]
+            owner = content_owner if path_in_source or installed_owner else None
+            local_content = owner == "codex-config"
+            upstream = content_owner != "codex-config"
+            if owner is None:
+                guidance = "Inspect the target before editing. Its installed owner is unknown."
+            elif upstream:
+                guidance = f"Edit the skill in the upstream repository {content_owner} and update the distribution pin in codex-config."
+            else:
+                guidance = f"Edit the repository source in {repo_root}."
             return {
                 "path": str(original),
                 "resolved_path": str(resolved),
-                "owned": owned,
+                "owned": owner is not None,
                 "owner": owner,
                 "manifest_owner": "codex-config",
                 "installed_owner": installed_owner,
                 "status": status,
                 "reason": reason,
-                "repo_root": str(repo_root),
+                "repo_root": str(repo_root) if not upstream else None,
+                "management_repo_root": str(repo_root),
+                "content_owner": content_owner,
+                "edit_guidance": guidance,
                 "feature": link["feature"],
                 "version": link["version"],
                 "source": str(source),
+                "installed_source": str(installed_source) if installed_owner else None,
+                "installed_version": installed_version if installed_owner else None,
                 "target": str(target),
-                "changelog_required": owned,
-                "git_status_required": owned,
+                "changelog_required": local_content,
+                "git_status_required": local_content,
             }
 
     return {
@@ -170,9 +230,14 @@ def inspect_path(path: Path, links: list[dict[str, Any]], repo_root: Path) -> di
         "status": "unmanaged",
         "reason": "Path does not match a codex-config manifest link.",
         "repo_root": None,
+        "management_repo_root": None,
+        "content_owner": None,
+        "edit_guidance": None,
         "feature": None,
         "version": None,
         "source": None,
+        "installed_source": None,
+        "installed_version": None,
         "target": None,
         "changelog_required": False,
         "git_status_required": False,
@@ -189,9 +254,14 @@ def print_text(results: list[dict[str, Any]]) -> None:
             print(f"status: {result['status']}")
             print(f"reason: {result['reason']}")
             print(f"owner: {result['owner'] or 'external-or-unmanaged'}")
-            print(f"repo_root: {result['repo_root']}")
+            print(f"repo_root: {result['repo_root'] or 'none'}")
+            print(f"management_repo_root: {result['management_repo_root']}")
+            print(f"content_owner: {result['content_owner']}")
+            print(f"edit_guidance: {result['edit_guidance']}")
             print(f"feature: {result['feature']} {result['version']}")
             print(f"source: {result['source']}")
+            print(f"installed_source: {result['installed_source'] or 'none'}")
+            print(f"installed_version: {result['installed_version'] or 'none'}")
             print(f"target: {result['target']}")
             print(f"changelog_required: {str(result['changelog_required']).lower()}")
             print(f"git_status_required: {str(result['git_status_required']).lower()}")

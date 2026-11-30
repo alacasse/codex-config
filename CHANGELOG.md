@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-30 - Install selected upstream skills with codex-config
+
+Moving skill development to `alacasse/skills` left fresh installations
+without the three skills previously distributed here. The manifest now pins
+the upstream commit and selects the skills the installer links into Codex.
+The default install includes all three. Installing `custom-agents` also
+installs `test-quality-review` for the reviewer. The CV skill remains available
+separately. Ownership inspection directs content edits to the upstream repository.
+
 ## 2026-11-30 - Move reusable skills to alacasse/skills
 
 ### Problem

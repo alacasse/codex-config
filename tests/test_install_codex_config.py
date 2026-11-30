@@ -1,21 +1,77 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+
+import pytest
+
+from scripts.install_codex_config import load_manifest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = REPO_ROOT / "install.sh"
-MANIFEST = json.loads((REPO_ROOT / "codex-features.json").read_text(encoding="utf-8"))
+MANIFEST = load_manifest(REPO_ROOT / "codex-features.json")
 STATE_RELATIVE = Path("codex-config/installed-features.json")
 
 
-def run_installer(codex_home: Path, *args: str) -> subprocess.CompletedProcess[str]:
+@dataclass
+class Distribution:
+    repo_root: Path
+    upstream: Path
+    manifest: dict
+
+    def run(self, codex_home: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return run_installer(codex_home, *args, repo_root=self.repo_root)
+
+
+@pytest.fixture
+def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Distribution:
+    """Exercise real Git acquisition without network or writes in the checkout."""
+    repository = tmp_path / "installer-repository"
+    repository.mkdir()
+    for name in ("scripts", "agents", "global", "hooks"):
+        shutil.copytree(REPO_ROOT / name, repository / name)
+    shutil.copy2(INSTALLER, repository / "install.sh")
+    shutil.copy2(REPO_ROOT / "AGENTS.md", repository / "AGENTS.md")
+    raw = json.loads((REPO_ROOT / "codex-features.json").read_text())
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    distribution = raw["skill_distribution"]
+    for name in [*distribution["skills"], "cvgen-reference"]:
+        skill = upstream / "skills" / name
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(f"---\nname: {name}\n---\n{name}\n")
+    subprocess.run(["git", "init", "-q", str(upstream)], check=True)
+    subprocess.run(["git", "-C", str(upstream), "add", "."], check=True)
+    subprocess.run([
+        "git", "-C", str(upstream), "-c", "user.name=Test",
+        "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture",
+    ], check=True)
+    distribution["revision"] = subprocess.check_output(
+        ["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True,
+    ).strip()
+    git_config = tmp_path / "gitconfig"
+    git_config.write_text(
+        f'[url "{upstream.as_uri()}"]\n'
+        f'    insteadOf = {distribution["repository"]}\n'
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(git_config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+    (repository / "codex-features.json").write_text(json.dumps(raw))
+    return Distribution(repository, upstream, load_manifest(repository / "codex-features.json"))
+
+
+def run_installer(
+    codex_home: Path, *args: str, repo_root: Path = REPO_ROOT,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(INSTALLER), "--codex-home", str(codex_home), *args],
-        cwd=REPO_ROOT,
+        [str(repo_root / "install.sh"), "--codex-home", str(codex_home), *args],
+        cwd=repo_root,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -27,7 +83,7 @@ def write_state(
     codex_home: Path,
     features: dict[str, object],
     *,
-    repo_root: Path = REPO_ROOT,
+    repo_root: Path | None = None,
 ) -> Path:
     path = codex_home / STATE_RELATIVE
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -35,7 +91,7 @@ def write_state(
         json.dumps(
             {
                 "schema_version": 1,
-                "repo_root": str(repo_root),
+                "repo_root": str(repo_root or REPO_ROOT),
                 "manifest": str(REPO_ROOT / "codex-features.json"),
                 "features": features,
             }
@@ -54,26 +110,29 @@ def stale_feature(target: str = "skills/retired-tool") -> dict[str, object]:
     }
 
 
-def test_fresh_default_install_uses_only_default_manifest_features() -> None:
+def test_fresh_default_install_uses_only_default_manifest_features(
+    isolated_distribution: Distribution,
+) -> None:
     with tempfile.TemporaryDirectory() as directory:
         codex_home = Path(directory) / "codex-home"
 
-        completed = run_installer(codex_home)
+        completed = isolated_distribution.run(codex_home)
 
         assert completed.returncode == 0, completed.stderr
         state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
         expected = {
             name
-            for name, feature in MANIFEST["features"].items()
+            for name, feature in isolated_distribution.manifest["features"].items()
             if feature.get("default_enabled", True) is not False
         }
         assert set(state["features"]) == expected
         assert not (codex_home / "hooks.json").exists()
+        assert not (codex_home / "skills/cvgen-reference").exists()
 
         for name in expected:
-            for link in MANIFEST["features"][name]["links"]:
+            for link in isolated_distribution.manifest["features"][name]["links"]:
                 target = codex_home / link["target"]
-                source = REPO_ROOT / link["source"]
+                source = isolated_distribution.repo_root / link["source"]
                 assert target.is_symlink()
                 assert target.resolve() == source.resolve()
 
@@ -111,6 +170,7 @@ def test_installed_owner_command_recognizes_the_global_instructions() -> None:
 
 def test_custom_agents_install_preserves_personal_config_and_disabled_hooks(
     tmp_path: Path,
+    isolated_distribution: Distribution,
 ) -> None:
     codex_home = tmp_path / "codex-home"
     codex_home.mkdir()
@@ -127,13 +187,13 @@ def test_custom_agents_install_preserves_personal_config_and_disabled_hooks(
     hooks.write_text('{"hooks": {}}\n', encoding="utf-8")
     before_config, before_hooks = config.read_bytes(), hooks.read_bytes()
 
-    preview = run_installer(codex_home, "--feature", "custom-agents", "--dry-run")
+    preview = isolated_distribution.run(codex_home, "--feature", "custom-agents", "--dry-run")
     assert preview.returncode == 0, preview.stderr
     assert not (codex_home / "agents").exists()
     assert not (codex_home / STATE_RELATIVE).exists()
 
     for _ in range(2):
-        installed = run_installer(codex_home, "--feature", "custom-agents")
+        installed = isolated_distribution.run(codex_home, "--feature", "custom-agents")
         assert installed.returncode == 0, installed.stderr
         assert config.read_bytes() == before_config
         assert not config.is_symlink()
@@ -141,11 +201,12 @@ def test_custom_agents_install_preserves_personal_config_and_disabled_hooks(
         for name in ("codebase_investigator", "import_topology_reviewer", "reviewer"):
             target = codex_home / "agents" / f"{name}.toml"
             assert target.is_symlink()
-            assert target.resolve() == REPO_ROOT / "agents" / f"{name}.toml"
+            assert target.resolve() == isolated_distribution.repo_root / "agents" / f"{name}.toml"
         state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
-        assert set(state["features"]) == {"custom-agents"}
+        assert set(state["features"]) == {"custom-agents", "test-quality-review"}
+        assert (codex_home / "skills/test-quality-review/SKILL.md").is_file()
         assert state["features"]["custom-agents"]["version"] == (
-            MANIFEST["features"]["custom-agents"]["version"]
+            isolated_distribution.manifest["features"]["custom-agents"]["version"]
         )
 
 
@@ -160,20 +221,23 @@ def test_dry_run_does_not_create_the_codex_home() -> None:
         assert not codex_home.exists()
 
 
-def test_all_installs_the_opt_in_notification_feature() -> None:
+def test_all_installs_the_opt_in_notification_feature(
+    isolated_distribution: Distribution,
+) -> None:
     with tempfile.TemporaryDirectory() as directory:
         codex_home = Path(directory) / "codex-home"
 
-        completed = run_installer(codex_home, "--all")
+        completed = isolated_distribution.run(codex_home, "--all")
 
         assert completed.returncode == 0, completed.stderr
         assert (codex_home / "hooks.json").is_symlink()
+        assert not (codex_home / "skills/cvgen-reference").exists()
         state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
-        assert set(state["features"]) == set(MANIFEST["features"])
-        for feature in MANIFEST["features"].values():
+        assert set(state["features"]) == set(isolated_distribution.manifest["features"])
+        for feature in isolated_distribution.manifest["features"].values():
             for link in feature["links"]:
                 target = codex_home / link["target"]
-                source = REPO_ROOT / link["source"]
+                source = isolated_distribution.repo_root / link["source"]
                 assert target.is_symlink()
                 assert target.resolve() == source.resolve()
 
@@ -474,7 +538,7 @@ def test_install_converges_metadata_for_a_version_only_upgrade() -> None:
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         codex_home = root / "codex-home"
-        manifest = json.loads(json.dumps(MANIFEST))
+        manifest = json.loads((REPO_ROOT / "codex-features.json").read_text())
         feature = manifest["features"]["global-instructions"]
         feature["version"] = "99.0.0"
         feature["description"] = "Updated global instructions metadata."
@@ -567,3 +631,105 @@ def test_force_backs_up_a_real_file_conflict() -> None:
         backups = list(codex_home.glob("AGENTS.md.backup-*"))
         assert len(backups) == 1
         assert backups[0].read_text(encoding="utf-8") == "local instructions\n"
+
+
+def test_single_external_skill_install_is_pinned_and_repeatable(
+    tmp_path: Path, isolated_distribution: Distribution,
+) -> None:
+    codex_home = tmp_path / "codex-home"
+    name = "test-quality-review"
+    for _ in range(2):
+        completed = isolated_distribution.run(codex_home, "--feature", name)
+        assert completed.returncode == 0, completed.stderr
+        state = json.loads((codex_home / STATE_RELATIVE).read_text())
+        assert set(state["features"]) == {name}
+        target = codex_home / "skills" / name
+        assert target.is_symlink()
+        assert (target / "SKILL.md").is_file()
+        link = isolated_distribution.manifest["features"][name]["links"][0]
+        assert target.resolve() == isolated_distribution.repo_root / link["source"]
+        revision = isolated_distribution.manifest["skill_distribution"]["revision"]
+        checkout = isolated_distribution.repo_root / ".skill-sources" / revision
+        assert subprocess.check_output(
+            ["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True,
+        ).strip() == revision
+
+
+@pytest.mark.parametrize("arguments", [("--list",), ("--status",), ("--dry-run",)])
+def test_preview_commands_do_not_fetch_or_create_cache(
+    tmp_path: Path, arguments: tuple[str, ...],
+    isolated_distribution: Distribution,
+) -> None:
+    codex_home = tmp_path / "not-created"
+    # The revision is unavailable: these commands must not try to acquire it.
+    manifest_path = isolated_distribution.repo_root / "codex-features.json"
+    raw = json.loads(manifest_path.read_text())
+    raw["skill_distribution"]["revision"] = "0" * 40
+    manifest_path.write_text(json.dumps(raw))
+    completed = isolated_distribution.run(codex_home, *arguments)
+    assert completed.returncode == 0, completed.stderr
+    assert not codex_home.exists()
+    assert not (isolated_distribution.repo_root / ".skill-sources").exists()
+
+
+def test_unavailable_skill_revision_preserves_installed_links_and_state(
+    tmp_path: Path, isolated_distribution: Distribution,
+) -> None:
+    codex_home = tmp_path / "codex-home"
+    installed = isolated_distribution.run(codex_home, "--feature", "global-instructions")
+    assert installed.returncode == 0, installed.stderr
+    state_path = codex_home / STATE_RELATIVE
+    before = state_path.read_bytes()
+    target = codex_home / "AGENTS.md"
+    previous_source = target.readlink()
+    manifest_path = isolated_distribution.repo_root / "codex-features.json"
+    raw = json.loads(manifest_path.read_text())
+    raw["skill_distribution"]["revision"] = "0" * 40
+    manifest_path.write_text(json.dumps(raw))
+
+    failed = isolated_distribution.run(codex_home)
+
+    assert failed.returncode == 1
+    assert state_path.read_bytes() == before
+    assert target.is_symlink() and target.readlink() == previous_source
+    assert not (codex_home / "agents").exists()
+    assert not (codex_home / "skills").exists()
+    assert not (isolated_distribution.repo_root / ".skill-sources" / ("0" * 40)).exists()
+
+
+def test_revision_upgrade_preserves_an_independently_installed_skill(
+    tmp_path: Path, isolated_distribution: Distribution,
+) -> None:
+    distribution = isolated_distribution
+    codex_home = tmp_path / "codex-home"
+    first, second = distribution.manifest["skill_distribution"]["skills"][:2]
+    installed = distribution.run(codex_home, "--feature", f"{first},{second}")
+    assert installed.returncode == 0, installed.stderr
+    first_target = codex_home / "skills" / first
+    second_target = codex_home / "skills" / second
+    old_first_source, old_second_source = first_target.resolve(), second_target.resolve()
+    (distribution.upstream / "skills" / first / "SKILL.md").write_text("new revision\n")
+    subprocess.run(["git", "-C", str(distribution.upstream), "add", "."], check=True)
+    subprocess.run([
+        "git", "-C", str(distribution.upstream), "-c", "user.name=Test",
+        "-c", "user.email=test@example.invalid", "commit", "-qm", "update skill",
+    ], check=True)
+    revision = subprocess.check_output(
+        ["git", "-C", str(distribution.upstream), "rev-parse", "HEAD"], text=True,
+    ).strip()
+    manifest_path = distribution.repo_root / "codex-features.json"
+    raw = json.loads(manifest_path.read_text())
+    raw["skill_distribution"]["revision"] = revision
+    manifest_path.write_text(json.dumps(raw))
+
+    updated = distribution.run(codex_home, "--feature", first)
+
+    assert updated.returncode == 0, updated.stderr
+    assert first_target.resolve() != old_first_source
+    assert (first_target / "SKILL.md").read_text() == "new revision\n"
+    assert second_target.resolve() == old_second_source
+    assert (second_target / "SKILL.md").is_file()
+    assert (old_first_source / "SKILL.md").is_file()
+    state = json.loads((codex_home / STATE_RELATIVE).read_text())
+    assert state["features"][first]["version"] == revision
+    assert state["features"][second]["version"] == distribution.manifest["skill_distribution"]["revision"]

@@ -2,7 +2,7 @@
 
 This repository owns the source-controlled configuration installed into the
 user's Codex environment. Its production surfaces are global instructions,
-reusable skills and agents, hooks, the manifest-driven installer, ownership
+custom agents, hooks, the manifest-driven installer, skill distribution, ownership
 tooling, and repository-local tracker adapters. Keep them small and reviewable.
 
 This repository configures Codex. It does not implement a task-execution
@@ -10,15 +10,15 @@ runtime.
 
 ## Repository-owned configuration
 
-- Treat `global/AGENTS.md`, `skills/`, `agents/`, hooks, installer metadata,
+- Treat `global/AGENTS.md`, `agents/`, hooks, installer metadata,
   ownership tooling, and tracker adapters as production configuration.
-- Keep reusable skills project-neutral. Resolve project paths, commands, issue
+- Keep reusable agent instructions project-neutral. Resolve project paths, commands, issue
   policy, and local document placement from the target project's instructions.
 - Repository exploration must work with normal reads and search. Optional
   indexes may help, but must not become semantic authority or a portability
   requirement.
-- Keep `codex-features.json` limited to features owned by this repository;
-  vendor-owned skills, agents, and runtime state do not belong in the manifest.
+- Use `skill_distribution` in `codex-features.json` to select upstream skills
+  and pin their revision. Make skill content changes in the upstream repository.
 - Do not commit secrets, auth files, runtime databases, logs, sessions, caches,
   or generated installation homes.
 - For meaningful behavior changes, update `CHANGELOG.md` with the problem,
@@ -26,7 +26,8 @@ runtime.
 
 ## Installer and ownership development
 
-Manifest-managed targets must be symlinks to their declared repository sources.
+Manifest-managed targets must be symlinks to their declared sources, including
+the pinned checkout for distributed skills.
 Installer changes must preserve safe upgrades, conflict handling, dry runs,
 pruning, and installed-state accuracy.
 

@@ -1,8 +1,17 @@
 {
   "schema_version": 1,
+  "skill_distribution": {
+    "repository": "https://github.com/alacasse/skills.git",
+    "revision": "a48554d8dc711b6957935325a611e247bc0cfada",
+    "skills": [
+      "dead-surface-audit",
+      "port-by-contract",
+      "test-quality-review"
+    ]
+  },
   "features": {
     "global-instructions": {
-      "version": "3.9.0",
+      "version": "3.10.0",
       "description": "Global Codex operating instructions.",
       "links": [
         {
@@ -16,8 +25,9 @@
       ]
     },
     "custom-agents": {
-      "version": "2.2.0",
+      "version": "2.3.0",
       "description": "Focused read-only investigation and review agents.",
+      "requires": ["test-quality-review"],
       "links": [
         {
           "source": "agents/codebase_investigator.toml",

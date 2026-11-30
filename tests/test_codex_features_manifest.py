@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tomllib
 from argparse import Namespace
 from pathlib import Path
@@ -24,7 +25,7 @@ def manifest() -> dict[str, Any]:
     return load_manifest(MANIFEST_PATH)
 
 
-def test_manifest_is_complete_and_all_sources_exist() -> None:
+def test_manifest_is_complete_and_local_sources_exist() -> None:
     data = manifest()
     validate_manifest(REPO_ROOT, data)
     features = data["features"]
@@ -33,6 +34,7 @@ def test_manifest_is_complete_and_all_sources_exist() -> None:
         "global-instructions",
         "custom-agents",
         "agent-notifications",
+        *data["skill_distribution"]["skills"],
     }
 
     targets: list[str] = []
@@ -45,7 +47,8 @@ def test_manifest_is_complete_and_all_sources_exist() -> None:
             assert not target.is_absolute()
             assert ".." not in source.parts
             assert ".." not in target.parts
-            assert (REPO_ROOT / source).exists()
+            if source.parts[0] != ".skill-sources":
+                assert (REPO_ROOT / source).exists()
             assert (REPO_ROOT / source).resolve().is_relative_to(REPO_ROOT.resolve())
             assert source.parts[0] not in {".agents", ".codex"}
             sources.add(source)
@@ -152,3 +155,38 @@ def test_custom_agents_use_native_defaults_and_explicit_review_exceptions() -> N
         assert reviewer["model"] == "gpt-6-astra"
         assert reviewer["model_reasoning_effort"] == "medium"
         assert reviewer["service_tier"] == "fast"
+
+
+def test_external_skills_expand_to_pinned_default_features() -> None:
+    data = manifest()
+    distribution = data["skill_distribution"]
+    assert distribution["repository"] == "https://github.com/alacasse/skills.git"
+    assert "cvgen-reference" not in distribution["skills"]
+    assert "test-quality-review" in distribution["skills"]
+    assert data["features"]["custom-agents"]["requires"] == ["test-quality-review"]
+    for name in distribution["skills"]:
+        feature = data["features"][name]
+        assert feature.get("default_enabled", True)
+        assert feature["version"] == distribution["revision"]
+        assert feature["owner"] == distribution["repository"]
+        assert feature["links"] == [{
+            "source": f'.skill-sources/{distribution["revision"]}/skills/{name}',
+            "target": f"skills/{name}",
+        }]
+
+
+@pytest.mark.parametrize("change", [
+    {"revision": "main"},
+    {"revision": "A" * 40},
+    {"skills": ["../escape"]},
+    {"skills": ["global-instructions"]},
+    {"skills": ["duplicate", "duplicate"]},
+    {"repository": ""},
+])
+def test_invalid_skill_distribution_fails_closed(tmp_path: Path, change: dict) -> None:
+    raw = json.loads(MANIFEST_PATH.read_text())
+    raw["skill_distribution"].update(change)
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(raw))
+    with pytest.raises(InstallError):
+        load_manifest(path)

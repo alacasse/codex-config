@@ -3,3 +3,4 @@ __pycache__/
 *.pyo
 .agents/skills/
 graphify-out/
+.skill-sources/
