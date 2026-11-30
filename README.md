@@ -12,8 +12,6 @@ The repository configures Codex; it does not implement a task-execution runtime.
 - a project-neutral documentation-root selector with a repository-local
   override;
 - ownership inspection for repository-managed Codex paths;
-- focused, optional skills for test-quality review, contract-first ports, and
-  dead-surface audits;
 - read-only investigation, general review, and import-topology review agents;
 - completion-notification resources with the active `Stop` hook disabled;
 - compact repository-specific issue and triage configuration.
@@ -42,7 +40,7 @@ List or select features:
 
 ```bash
 ./install.sh --list
-./install.sh --feature test-quality-review
+./install.sh --feature custom-agents
 ./install.sh --all
 ```
 
@@ -59,6 +57,56 @@ still matches the source recorded in installed state.
 The repository root `AGENTS.md` contains development instructions for this
 repository. The separate `global/AGENTS.md` is installed as the Codex-home
 `AGENTS.md`, so repository paths and policies do not leak into other projects.
+
+## Skills from alacasse/skills
+
+The reusable `port-by-contract`, `test-quality-review`, and `dead-surface-audit`
+skills are maintained in [alacasse/skills](https://github.com/alacasse/skills),
+under `skills/<name>`. They are installed separately and are no longer features
+of this repository. Their instructions and capabilities are retained there.
+
+Use Codex's bundled `$skill-installer`, or its helper directly:
+
+```bash
+python "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-installer/scripts/install-skill-from-github.py" \
+  --repo alacasse/skills \
+  --path skills/port-by-contract skills/test-quality-review skills/dead-surface-audit
+```
+
+The `reviewer` agent retains its conditional use of `$test-quality-review`.
+For a fresh installation of that agent, install its skill as well:
+
+```bash
+./install.sh --feature custom-agents
+python "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-installer/scripts/install-skill-from-github.py" \
+  --repo alacasse/skills --path skills/test-quality-review
+```
+
+### Migrate existing managed skill links
+
+Before replacing an existing installation, make sure the new repository and
+required skill paths are accessible. Keep existing skills available until you
+can complete the migration. From this updated checkout, inspect the old managed
+links and preview their removal:
+
+```bash
+./install.sh --status
+./install.sh --prune --dry-run
+```
+
+Check every proposed removal: `--prune` covers all stale managed links, not just
+these three skills. When the preview matches the intended cleanup, run
+`./install.sh --prune`, then install the skills from `alacasse/skills` with the
+helper above. Use the same `CODEX_HOME` for both tools, or pass the same explicit
+home to `install.sh --codex-home` and `<home>/skills` to the helper's `--dest`.
+Do not use `--force` or delete an unfamiliar destination to bypass a conflict.
+
+Pruning removes only links matching the previous installed state. If a skill
+has already been retargeted or replaced by a real directory, pruning preserves
+it and stops before making changes. Inspect and back up that destination before
+resolving the conflict; do not remove it blindly. The skill helper also refuses
+an existing destination. Verify the three installed `SKILL.md` files and start
+a new session to refresh discovery.
 
 ## Project documentation roots
 
@@ -116,7 +164,7 @@ Check whether a repository source or installed target is owned by this
 configuration:
 
 ```bash
-./scripts/codex_owner.py ~/.codex/skills/test-quality-review
+./scripts/codex_owner.py ~/.codex/agents/reviewer.toml
 ./scripts/codex_owner.py --json ~/.codex/AGENTS.md
 ~/.codex/bin/codex-owner ~/.codex/AGENTS.md
 ```

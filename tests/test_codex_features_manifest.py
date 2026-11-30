@@ -31,10 +31,7 @@ def test_manifest_is_complete_and_all_sources_exist() -> None:
 
     assert set(features) == {
         "global-instructions",
-        "port-by-contract",
-        "test-quality-review",
         "custom-agents",
-        "dead-surface-audit",
         "agent-notifications",
     }
 
@@ -104,14 +101,6 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
     ]
 
 
-def test_port_by_contract_requires_explicit_invocation() -> None:
-    config = (
-        REPO_ROOT / "skills" / "port-by-contract" / "agents" / "openai.yaml"
-    ).read_text(encoding="utf-8")
-
-    assert "\npolicy:\n  allow_implicit_invocation: false\n" in config
-
-
 def test_dependency_expansion_is_ordered_and_fails_closed() -> None:
     available = {
         "base": {"requires": []},
@@ -134,15 +123,6 @@ def test_dependency_expansion_is_ordered_and_fails_closed() -> None:
                 "second": {"requires": ["first"]},
             },
         )
-
-
-def test_surviving_skill_metadata_matches_directory_names() -> None:
-    for skill_dir in sorted((REPO_ROOT / "skills").iterdir()):
-        if not skill_dir.is_dir():
-            continue
-        text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
-        assert text.startswith("---\n")
-        assert f"\nname: {skill_dir.name}\n" in text
 
 
 def test_surviving_agent_configs_parse_and_are_read_only() -> None:

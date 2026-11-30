@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-30 - Move reusable skills to alacasse/skills
+
+### Problem
+
+Reusable skills were coupled to the personal Codex configuration installer.
+
+### Decision
+
+- Transfer `port-by-contract`, `test-quality-review`, and `dead-surface-audit`
+  to `alacasse/skills` and remove their manifest features and local content tests.
+- Document separate installation and migration using the existing safe pruning
+  behavior. Preserve all custom agents, including the reviewer's conditional
+  use of `test-quality-review`, and document its installation prerequisite.
+
+### Expected effect
+
+Skills can evolve independently while this repository continues to own global
+instructions, agents, hooks, and installation tooling. Existing managed skill
+links require an explicit migration; a normal install does not remove them.
+
 ## 2026-11-12 - Keep workstream documentation continuous
 
 ### Problem

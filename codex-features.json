@@ -15,26 +15,6 @@
         }
       ]
     },
-    "port-by-contract": {
-      "version": "2.0.2",
-      "description": "Implementation-neutral contract extraction for ports and rewrites.",
-      "links": [
-        {
-          "source": "skills/port-by-contract",
-          "target": "skills/port-by-contract"
-        }
-      ]
-    },
-    "test-quality-review": {
-      "version": "1.1.2",
-      "description": "Behavioral test-confidence and test-design review guidance.",
-      "links": [
-        {
-          "source": "skills/test-quality-review",
-          "target": "skills/test-quality-review"
-        }
-      ]
-    },
     "custom-agents": {
       "version": "2.2.0",
       "description": "Focused read-only investigation and review agents.",
@@ -50,16 +30,6 @@
         {
           "source": "agents/reviewer.toml",
           "target": "agents/reviewer.toml"
-        }
-      ]
-    },
-    "dead-surface-audit": {
-      "version": "2.0.1",
-      "description": "Evidence audit for test-retained dead or compatibility surfaces.",
-      "links": [
-        {
-          "source": "skills/dead-surface-audit",
-          "target": "skills/dead-surface-audit"
         }
       ]
     },
