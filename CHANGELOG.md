@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-12 - Make engineering tradeoffs explicit in Architect
+
+The Architect prompt left guidance on code quality, security and resilience
+implicit. Ask Architect to flag relevant design weaknesses, explain their
+consequences and weigh established practices against project constraints.
+This helps users judge when a change is worth its cost during design discussions.
+
 ## 2026-12-12 - Distribute the Architect action across local Desktop projects
 
 The home launcher alone did not register a command in each project. Add an

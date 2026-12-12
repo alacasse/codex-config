@@ -108,7 +108,7 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
 
 def test_architecture_profile_links_and_relative_prompt_path() -> None:
     feature = manifest()["features"]["architecture-profile"]
-    assert feature["version"] == "1.1.0"
+    assert feature["version"] == "1.2.0"
     assert feature["links"] == [
         {
             "source": "profiles/architect.config.toml",
