@@ -6,21 +6,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
-if __package__:
-    from .install_codex_config import (
-        load_manifest as load_install_manifest,
-        load_state,
-        previous_source_for_link,
-    )
-else:
-    from install_codex_config import (
-        load_manifest as load_install_manifest,
-        load_state,
-        previous_source_for_link,
-    )
+# The home symlink and direct script must resolve the same package as tests.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.install_codex_config import (
+    load_manifest as load_install_manifest,
+    load_state,
+    previous_source_for_link,
+)
 
 
 MANIFEST_NAME = "codex-features.json"
@@ -154,6 +152,19 @@ def build_owned_links(
                     "target": target,
                 }
             )
+    action = manifest.get("project_action")
+    if action:
+        from scripts.project_actions import inventory
+        from scripts.project_exclude import TARGET
+
+        for root, record in inventory(codex_home).items():
+            if Path(record.source) != (repo_root / action["source"]).resolve():
+                continue
+            links.append({
+                "feature": "project-action", "version": record.version,
+                "content_owner": "codex-config",
+                "source": Path(record.source), "target": root / TARGET,
+            })
     return links
 
 
@@ -176,8 +187,8 @@ def inspect_path(path: Path, links: list[dict[str, Any]], repo_root: Path) -> di
                 installed_version = link["previous_version"]
                 status = "linked_previous_revision"
                 reason = "Target is linked to its recorded installed revision; the manifest pin has changed."
-        path_in_source = contains_path(source, original_absolute) or contains_path(
-            source, resolved
+        path_in_source = contains_path(source, original_absolute) or (
+            link["feature"] != "project-action" and contains_path(source, resolved)
         )
         path_in_target = contains_path(target, original_absolute)
         if status == "linked_previous_revision":

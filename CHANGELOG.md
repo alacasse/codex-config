@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-12 - Distribute the Architect action across local Desktop projects
+
+The home launcher alone did not register a command in each project. Add an
+explicit `--project-actions` installer mode that discovers Desktop roots, links
+a shared environment and records local Git exclusions. Preserve existing project
+environments and keep project status and pruning separate from home operations.
+
+## 2026-12-12 - Open an Architect chat in Linux Desktop
+
+Desktop has no per-chat configuration profile picker in the tested build.
+The architecture-profile feature now installs `bin/codex-architect`. Its
+project action opens a fresh chat using the installed prompt, preserves the
+initial context on handoff and leaves ordinary chats unchanged. The terminal
+prints a recovery link because empty chats can disappear from the sidebar.
+
 ## 2026-12-12 - Add an architecture collaboration profile
 
 Codex's implementation-oriented behavior can prematurely turn brainstorming
@@ -9,7 +24,7 @@ requested workspace design artifacts, including documentation, contracts,
 skeletons, and scoped prototypes. Keep normal Codex behavior and personal
 configuration unchanged; production implementation requires explicit intent.
 Use the existing installer and ownership tooling rather than a new runtime.
-The desktop selection path still requires validation on the installed client.
+Desktop profile selection was unverified when the CLI profile was added.
 
 ## 2026-11-30 - Install selected upstream skills with codex-config
 

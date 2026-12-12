@@ -1,0 +1,12 @@
+# Shared by codex-config. Edit the repository source, not an individual project.
+version = 1
+name = "Architect"
+
+[setup]
+script = ""
+
+[[actions]]
+name = "Architect"
+icon = "tool"
+platform = "linux"
+command = '"${CODEX_HOME:-$HOME/.codex}/bin/codex-architect"'

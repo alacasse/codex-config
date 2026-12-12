@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -33,7 +34,7 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
     """Exercise real Git acquisition without network or writes in the checkout."""
     repository = tmp_path / "installer-repository"
     repository.mkdir()
-    for name in ("scripts", "agents", "global", "hooks"):
+    for name in ("scripts", "agents", "global", "hooks", "profiles"):
         shutil.copytree(REPO_ROOT / name, repository / name)
     shutil.copy2(INSTALLER, repository / "install.sh")
     shutil.copy2(REPO_ROOT / "AGENTS.md", repository / "AGENTS.md")
@@ -166,6 +167,39 @@ def test_installed_owner_command_recognizes_the_global_instructions() -> None:
         assert "owner: codex-config" in inspected.stdout
         version = MANIFEST["features"]["global-instructions"]["version"]
         assert f"feature: global-instructions {version}" in inspected.stdout
+
+
+def test_architecture_profile_installs_executable_command_and_reports_ownership(
+    tmp_path: Path,
+) -> None:
+    codex_home = tmp_path / "codex-home"
+    installed = run_installer(codex_home, "--feature", "architecture-profile")
+    assert installed.returncode == 0, installed.stderr
+
+    command = codex_home / "bin/codex-architect"
+    assert command.is_symlink()
+    assert command.resolve() == REPO_ROOT / "scripts/codex_architect.py"
+    assert os.access(command, os.X_OK)
+    state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
+    feature = MANIFEST["features"]["architecture-profile"]
+    assert set(state["features"]) == {"architecture-profile"}
+    assert state["features"]["architecture-profile"]["version"] == feature["version"]
+    assert state["features"]["architecture-profile"]["links"] == feature["links"]
+
+    status = run_installer(codex_home, "--status")
+    assert status.returncode == 0, status.stderr
+    assert f'architecture-profile {feature["version"]}' in status.stdout
+    assert "stale-" not in status.stdout
+    inspected = subprocess.run(
+        [
+            str(REPO_ROOT / "scripts/codex_owner.py"),
+            "--codex-home", str(codex_home), str(command),
+        ],
+        cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+    )
+    assert inspected.returncode == 0, inspected.stderr
+    assert "owner: codex-config" in inspected.stdout
+    assert f'feature: architecture-profile {feature["version"]}' in inspected.stdout
 
 
 def test_custom_agents_install_preserves_personal_config_and_disabled_hooks(

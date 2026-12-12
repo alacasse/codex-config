@@ -95,14 +95,94 @@ prompt path is intentional and has the same layout in the checkout and installed
 home. Do not copy the prompt into personal `config.toml` or change global
 instructions to activate the profile.
 
-The native profile mechanism is documented for the CLI; the desktop app's
-ability to select a configuration profile per new thread is not established.
-On the installed desktop version, check for an actual configuration-profile
-selector or a supported way to open a CLI-created session. Do not confuse
-permission profiles, model selection, or Plan Mode with configuration profiles.
-If the desktop client cannot select it, use the CLI as the supported path.
-For a desktop-only discussion, explicitly asking the agent to read the installed
-prompt and adopt its guidance is a fallback, not a base-instruction replacement.
+### Linux Desktop action
+
+After installing `architecture-profile`, open a local project in Codex and add
+an **Architect** action in the project's local environment settings. Use this
+command in the integrated terminal or the action:
+
+```sh
+"${CODEX_HOME:-$HOME/.codex}/bin/codex-architect"
+```
+
+The equivalent action in `.codex/environments/environment.toml` is:
+
+```toml
+[[actions]]
+name = "Architect"
+icon = "tool"
+platform = "linux"
+command = '"${CODEX_HOME:-$HOME/.codex}/bin/codex-architect"'
+```
+
+Keep existing actions and setup scripts. A new environment also needs a
+top-level `name` and a `[setup]` section with `script = ""` before the actions.
+Run from a directory registered as a root of exactly one Desktop project.
+The launcher matches the current directory, including symlink resolution.
+It never guesses a project from its name or switches to a parent checkout.
+
+Select **Architect** to open a new empty chat. Type your first question there.
+Desktop can omit empty chats from the sidebar when you switch away. The
+terminal prints the `codex://threads/…` link so you can reopen the same chat.
+If opening fails, retry that link with `xdg-open` instead of creating a duplicate.
+Use **New chat** for ordinary conversations. To see app-server diagnostics,
+append `--verbose` when launching a new Architect conversation.
+
+This integration targets Linux Desktop 26.1209.22210 with Python 3.11+,
+`/usr/lib/chatgpt/resources/codex` 0.177.1 and the registered `codex://`
+handler. The embedded [app-server](https://learn.chatgpt.com/docs/app-server)
+does not accept `--profile`. The launcher reads the installed profile, resolves
+the prompt path and passes its two settings to `thread/start`. It rejects
+unsupported profile fields and conflicting project settings. It writes no
+configuration, database or session files directly.
+
+The launcher names the thread and uses `thread/inject_items` to persist the
+initial context with a model-visible developer message,
+`Configuration profile: architect`. Naming alone lost reasoning effort and
+V2 subagent tools on resume in the tested build. The launcher never calls
+`turn/start`. It waits for its stdio server to exit before opening the link.
+The project API is experimental. After a Desktop upgrade, recheck project
+assignment, base instructions, tools and preferences on the first resumed turn.
+
+### Distribute Architect to Desktop projects
+
+Once the profile is installed, use the same checkout and Codex home that
+Desktop uses. Preview the changes, apply them and check the result:
+
+```sh
+./install.sh --project-actions --dry-run
+./install.sh --project-actions
+./install.sh --project-actions --status
+```
+
+Run the install command again for newly registered local projects. Default
+installation, `--all` and ordinary home cleanup never distribute project actions.
+The separate `project_action` entry in the manifest declares the shared
+environment, its version and the required home feature. Project discovery uses
+the embedded app-server's paginated `project/list` and starts no conversation.
+
+In an existing local project chat, use **Ctrl+Shift+P** and choose
+**Run: Architect**. This action is scoped to the current project. If Desktop
+does not show it, check the selected environment and the status output.
+
+- Each eligible root gets a symlink at `.codex/environments/environment.toml`.
+  Edit [the shared environment](profiles/architect.environment.toml) in this
+  repository. Editing it from one project may affect every linked project.
+- Git checkouts get a path-specific rule in the local Git exclude file when
+  needed. Worktrees can share that file. The installer never edits tracked
+  ignore files or stages changes. Non-Git projects only need the symlink.
+- The installer preserves existing environments, including inherited ones,
+  tracked targets and foreign links. For a project with its own environment,
+  add just the action above to the selected environment. The installer skips
+  ambiguous roots shared by multiple Desktop projects and redirected parents.
+- Installed project links have a separate inventory at
+  `$CODEX_HOME/codex-config/project-actions.json`. Use `bin/codex-owner` in
+  the Codex home to inspect a managed link. Preview cleanup with
+  `./install.sh --project-actions --prune --dry-run`. Drop `--dry-run` to
+  remove matching links for projects no longer registered and clean up owned
+  exclusion blocks. Review skipped or changed targets manually.
+
+### Profile verification
 
 Use `codex --strict-config --profile architect` and `/debug-config` to verify
 the configuration layer on the actual installed version. Verify the prompt

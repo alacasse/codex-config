@@ -108,6 +108,7 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
 
 def test_architecture_profile_links_and_relative_prompt_path() -> None:
     feature = manifest()["features"]["architecture-profile"]
+    assert feature["version"] == "1.1.0"
     assert feature["links"] == [
         {
             "source": "profiles/architect.config.toml",
@@ -117,8 +118,13 @@ def test_architecture_profile_links_and_relative_prompt_path() -> None:
             "source": "profiles/prompts/architect.md",
             "target": "prompts/architect.md",
         },
+        {
+            "source": "scripts/codex_architect.py",
+            "target": "bin/codex-architect",
+        },
     ]
-    profile_link, prompt_link = feature["links"]
+    profile_link, prompt_link, command_link = feature["links"]
+    assert (REPO_ROOT / command_link["source"]).stat().st_mode & 0o111
     profile = tomllib.loads(
         (REPO_ROOT / profile_link["source"]).read_text(encoding="utf-8")
     )

@@ -70,12 +70,18 @@ class SkillDistribution(TypedDict):
     skills: list[str]
 
 
+class ProjectAction(LinkRecord):
+    version: str
+    requires: str
+
+
 class Manifest(TypedDict):
     """Validated installer manifest."""
 
     schema_version: int
     features: dict[str, FeatureRecord]
     skill_distribution: NotRequired[SkillDistribution]
+    project_action: NotRequired[ProjectAction]
 
 
 class InstalledFeatureRecord(TypedDict, total=False):
@@ -105,6 +111,7 @@ class Arguments(argparse.Namespace):
     codex_home: str
     feature: list[str]
     all_features: bool
+    project_actions: bool
     list: bool
     status: bool
     prune: bool
@@ -136,6 +143,11 @@ def parse_args() -> Arguments:
         action="append",
         default=[],
         help="Feature to install. May be repeated or comma-separated. Defaults to default-enabled features.",
+    )
+    parser.add_argument(
+        "--project-actions",
+        action="store_true",
+        help="Manage the Architect action in local Desktop projects only.",
     )
     parser.add_argument(
         "--all",
@@ -501,6 +513,21 @@ def validate_manifest(repo_root: Path, manifest: Manifest) -> None:
                     f"target {target} is declared by both {prior_owner} and {name}"
                 )
             seen_targets[target] = name
+
+    if "project_action" in manifest:
+        action = manifest["project_action"]
+        if not isinstance(action, dict) or not all(
+            isinstance(action.get(key), str) and action.get(key)
+            for key in ("version", "source", "target", "requires")
+        ):
+            raise InstallError("invalid project_action entry")
+        if action["requires"] not in features:
+            raise InstallError("unknown project_action prerequisite")
+        if action["target"] != ".codex/environments/environment.toml":
+            raise InstallError("invalid project_action target")
+        source = repo_root / validate_relative_path(action["source"], "project_action source")
+        if not source.is_file() or not source.resolve().is_relative_to(resolved_repo_root):
+            raise InstallError(f"invalid project_action source: {source}")
 
     expand_feature_dependencies(list(features), features)
 
@@ -960,8 +987,31 @@ def main() -> int:
                 "--list, --status, and --prune cannot select features or use --force"
             )
 
+        if args.project_actions:
+            if args.feature or args.all_features or args.list or args.force:
+                raise InstallError("--project-actions supports --dry-run, --status or --prune only")
+            action = manifest.get("project_action")
+            if not action:
+                raise InstallError("manifest does not define a project_action")
+            from scripts.project_actions import sync
+
+            required = action["requires"]
+            if not (args.status or args.prune):
+                for link in manifest["features"][required].get("links", []):
+                    if not target_matches(codex_home / link["target"], repo_root / link["source"]):
+                        raise InstallError(f"install --feature {required} first")
+            try:
+                return sync(
+                    codex_home.resolve(), (repo_root / action["source"]).resolve(),
+                    action["version"], dry_run=args.dry_run, status=args.status, prune=args.prune,
+                )
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
+                raise InstallError(f"project actions: {exc}") from exc
+
         if args.list:
             print_feature_list(manifest)
+            if "project_action" in manifest:
+                print(f'project-action {manifest["project_action"]["version"]} [--project-actions]')
             return 0
         if args.status:
             print_status(codex_home, manifest)
@@ -987,4 +1037,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # install.sh uses the script path. Keep its caller's working directory.
+    if not __package__:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     raise SystemExit(main())
