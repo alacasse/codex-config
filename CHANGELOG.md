@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-12 - Add an architecture collaboration profile
+
+Codex's implementation-oriented behavior can prematurely turn brainstorming
+and system design into code changes. Add an independently selectable native
+configuration profile that replaces the model's base instructions and permits
+requested workspace design artifacts, including documentation, contracts,
+skeletons, and scoped prototypes. Keep normal Codex behavior and personal
+configuration unchanged; production implementation requires explicit intent.
+Use the existing installer and ownership tooling rather than a new runtime.
+The desktop selection path still requires validation on the installed client.
+
 ## 2026-11-30 - Install selected upstream skills with codex-config
 
 Moving skill development to `alacasse/skills` left fresh installations

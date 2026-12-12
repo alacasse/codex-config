@@ -34,6 +34,7 @@ def test_manifest_is_complete_and_local_sources_exist() -> None:
         "global-instructions",
         "custom-agents",
         "agent-notifications",
+        "architecture-profile",
         *data["skill_distribution"]["skills"],
     }
 
@@ -91,6 +92,7 @@ def test_default_and_all_feature_selection() -> None:
     all_features = selected_feature_names(all_args, data)
 
     assert "agent-notifications" not in defaults
+    assert "architecture-profile" in defaults
     assert set(all_features) == set(data["features"])
 
 
@@ -102,6 +104,34 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
         {"source": "global/AGENTS.md", "target": "AGENTS.md"},
         {"source": "scripts/codex_owner.py", "target": "bin/codex-owner"},
     ]
+
+
+def test_architecture_profile_links_and_relative_prompt_path() -> None:
+    feature = manifest()["features"]["architecture-profile"]
+    assert feature["links"] == [
+        {
+            "source": "profiles/architect.config.toml",
+            "target": "architect.config.toml",
+        },
+        {
+            "source": "profiles/prompts/architect.md",
+            "target": "prompts/architect.md",
+        },
+    ]
+    profile_link, prompt_link = feature["links"]
+    profile = tomllib.loads(
+        (REPO_ROOT / profile_link["source"]).read_text(encoding="utf-8")
+    )
+    assert profile == {
+        "model_instructions_file": "prompts/architect.md",
+        "sandbox_mode": "workspace-write",
+    }
+    relative_prompt = Path(profile["model_instructions_file"])
+    for location in ("source", "target"):
+        assert (
+            Path(profile_link[location]).parent / relative_prompt
+            == Path(prompt_link[location])
+        )
 
 
 def test_dependency_expansion_is_ordered_and_fails_closed() -> None:

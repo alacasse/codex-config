@@ -13,6 +13,7 @@ The repository configures Codex; it does not implement a task-execution runtime.
   override;
 - ownership inspection for repository-managed Codex paths;
 - read-only investigation, general review, and import-topology review agents;
+- an independently selectable architecture collaboration profile;
 - distribution of selected skills from a pinned upstream Git revision;
 - completion-notification resources with the active `Stop` hook disabled;
 - compact repository-specific issue and triage configuration.
@@ -58,6 +59,66 @@ still matches the source recorded in installed state.
 The repository root `AGENTS.md` contains development instructions for this
 repository. The separate `global/AGENTS.md` is installed as the Codex-home
 `AGENTS.md`, so repository paths and policies do not leak into other projects.
+
+## Architecture profile
+
+The default install also makes the optional `architect` configuration profile
+available. Installing it does not activate it or change the ordinary Codex
+configuration. It replaces the selected model's base instructions only for a
+session that selects the profile, and permits workspace writes for explicitly
+requested design artifacts. The model, reasoning effort, service tier, approval
+policy, and other defaults are inherited from the personal configuration unless
+a higher-precedence setting overrides them.
+
+```bash
+./install.sh --feature architecture-profile --dry-run
+./install.sh --feature architecture-profile
+```
+
+From the project you want to design, start a new CLI session:
+
+```bash
+codex --profile architect
+```
+
+Start a normal implementation session with `codex` (without the profile). The
+architecture session is a primary collaborator, not a subagent and not native
+Plan Mode. Use the ordinary collaboration mode for open-ended design. It can
+explore a repository, compare alternatives, and write requested documentation,
+contracts, interface and class skeletons, and focused prototypes. It should not
+implement or delegate production behavior without explicit authorization.
+
+The installer links `profiles/architect.config.toml` to
+`$CODEX_HOME/architect.config.toml` and `profiles/prompts/architect.md` to
+`$CODEX_HOME/prompts/architect.md` (the default home is `~/.codex`). The relative
+prompt path is intentional and has the same layout in the checkout and installed
+home. Do not copy the prompt into personal `config.toml` or change global
+instructions to activate the profile.
+
+The native profile mechanism is documented for the CLI; the desktop app's
+ability to select a configuration profile per new thread is not established.
+On the installed desktop version, check for an actual configuration-profile
+selector or a supported way to open a CLI-created session. Do not confuse
+permission profiles, model selection, or Plan Mode with configuration profiles.
+If the desktop client cannot select it, use the CLI as the supported path.
+For a desktop-only discussion, explicitly asking the agent to read the installed
+prompt and adopt its guidance is a fallback, not a base-instruction replacement.
+
+Use `codex --strict-config --profile architect` and `/debug-config` to verify
+the configuration layer on the actual installed version. Verify the prompt
+loads and workspace writes are available without broadening permissions. If a
+profile or prompt symlink is rejected, inspect the error and use the canonical
+source path for a one-off `model_instructions_file` CLI override; do not weaken
+symlink safeguards or rewrite personal defaults. Trusted project configuration
+and command-line overrides can take precedence over the profile.
+
+This is a behavioral separation, not a security boundary: write access also
+makes implementation possible. Other harness instructions and project guidance
+still apply. OpenAI cautions that replacing base instructions can degrade model
+performance; keep the ordinary profile available for implementation and use
+actual design conversations to refine this prompt. See the official
+[configuration profiles](https://learn.chatgpt.com/docs/config-file/config-advanced#profiles)
+and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
 
 ## Distributed skills
 

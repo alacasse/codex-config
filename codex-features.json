@@ -43,6 +43,20 @@
         }
       ]
     },
+    "architecture-profile": {
+      "version": "1.0.0",
+      "description": "Opt-in architecture collaboration profile with a custom model base prompt.",
+      "links": [
+        {
+          "source": "profiles/architect.config.toml",
+          "target": "architect.config.toml"
+        },
+        {
+          "source": "profiles/prompts/architect.md",
+          "target": "prompts/architect.md"
+        }
+      ]
+    },
     "agent-notifications": {
       "version": "1.0.1",
       "description": "Completion notification resources with the active Stop hook disabled.",

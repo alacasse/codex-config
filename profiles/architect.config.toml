@@ -1,0 +1,4 @@
+# Select explicitly with: codex --profile architect
+# The relative prompt path exists beside the profile in both layouts.
+model_instructions_file = "prompts/architect.md"
+sandbox_mode = "workspace-write"
