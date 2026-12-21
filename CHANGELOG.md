@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21 - Focus tool output on relevant evidence
+
+Bulk output and repeated reads can crowd out useful evidence. Global
+instructions 3.11.0 ask agents to start with targeted reads, reuse current
+findings and expand the search when needed. This should reduce repetition
+while preserving diagnostics, exit status, verification and required reviews.
+
 ## 2026-12-21 - Align the Architect skill catalog format at creation
 
 Desktop resume could republish the skill catalog after an Architect chat was

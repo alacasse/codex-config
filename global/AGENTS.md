@@ -111,6 +111,20 @@ If delegation or a required review is unavailable, report that limitation
 explicitly. Follow a task-specific user instruction to work without subagents
 when given.
 
+## Context efficiency
+
+- Filter tool results before returning them to the model. Select relevant
+  fields, matches, excerpts and diagnostics instead of bulk output.
+- Start with targeted searches, file sections and scoped Git diffs.
+  Expand as needed to understand dependencies and verify behavior.
+- Preserve test failures, diagnostics, summaries and exit status.
+  Inspect full logs when needed.
+- Reuse current, available evidence. Reread when it may be stale or incomplete.
+- Use delegated findings without routinely repeating the investigation.
+  Independently verify consequential conclusions.
+- Never trade correctness, completeness, required reviews or behavioral
+  verification for a smaller context.
+
 ## GitHub issues and comments
 
 Keep GitHub bodies compact and actionable: summary, why, proposed direction,
