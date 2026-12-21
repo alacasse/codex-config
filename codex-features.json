@@ -3,6 +3,7 @@
   "skill_distribution": {
     "repository": "https://github.com/alacasse/skills.git",
     "revision": "a48554d8dc711b6957935325a611e247bc0cfada",
+    "architect": true,
     "skills": [
       "dead-surface-audit",
       "port-by-contract",
@@ -50,22 +51,8 @@
       ]
     },
     "architecture-profile": {
-      "version": "1.2.1",
-      "description": "Opt-in architecture collaboration profile with a custom model base prompt.",
-      "links": [
-        {
-          "source": "profiles/architect.config.toml",
-          "target": "architect.config.toml"
-        },
-        {
-          "source": "profiles/prompts/architect.md",
-          "target": "prompts/architect.md"
-        },
-        {
-          "source": "scripts/codex_architect.py",
-          "target": "bin/codex-architect"
-        }
-      ]
+      "version": "1.3.0",
+      "description": "Architect CLI profile, Desktop launcher and launch skill from Skills."
     },
     "agent-notifications": {
       "version": "1.0.1",

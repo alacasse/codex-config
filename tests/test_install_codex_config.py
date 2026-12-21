@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -26,7 +27,9 @@ class Distribution:
     manifest: dict
 
     def run(self, codex_home: Path, *args: str) -> subprocess.CompletedProcess[str]:
-        return run_installer(codex_home, *args, repo_root=self.repo_root)
+        return run_installer(
+            codex_home, "--architect-repo", str(self.upstream), *args, repo_root=self.repo_root,
+        )
 
 
 @pytest.fixture
@@ -46,6 +49,25 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
         skill = upstream / "skills" / name
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(f"---\nname: {name}\n---\n{name}\n")
+    # The isolated installer trusts a synthetic generator commit for offline tests.
+    outputs = {
+        "architect.config.toml": 'model_instructions_file = "prompts/architect.md"\n',
+        "prompts/architect.md": "fixture prompt",
+        "bin/codex-architect": "#!/bin/sh\necho fixture\n",
+        "skills/architect/SKILL.md": "fixture skill",
+    }
+    generator = upstream / "skills/agent-role-setup/scripts/install.py"
+    generator.parent.mkdir(parents=True)
+    generator.write_text(
+        "import os, sys\nfrom pathlib import Path\n"
+        "base = Path(os.environ['CODEX_HOME'])\n"
+        "assert base.parent == Path.home() and not base.exists()\n"
+        "assert sys.argv[1:] == ['--scope','user','--builtin','architect','--no-action',"
+        "'--skills-dir',str(base / 'skills'),'--apply']\n"
+        f"for name, content in {outputs!r}.items():\n"
+        "    (base / name).parent.mkdir(parents=True, exist_ok=True)\n"
+        "    (base / name).write_text(content)\n"
+    )
     subprocess.run(["git", "init", "-q", str(upstream)], check=True)
     subprocess.run(["git", "-C", str(upstream), "add", "."], check=True)
     subprocess.run([
@@ -55,6 +77,10 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
     distribution["revision"] = subprocess.check_output(
         ["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True,
     ).strip()
+    generator.write_text("raise AssertionError('dirty worktree executed')")
+    hashes = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in outputs.items()}
+    with (repository / "scripts/architect_bundle.py").open("a") as module:
+        module.write(f"\nREVISION = {distribution['revision']!r}\nSHA256 = {hashes!r}\n")
     git_config = tmp_path / "gitconfig"
     git_config.write_text(
         f'[url "{upstream.as_uri()}"]\n'
@@ -64,7 +90,10 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     (repository / "codex-features.json").write_text(json.dumps(raw))
-    return Distribution(repository, upstream, load_manifest(repository / "codex-features.json"))
+    # Load the expanded inventory with the same fixture pin as the child process.
+    with monkeypatch.context() as patch:
+        patch.setattr("scripts.architect_bundle.REVISION", distribution["revision"])
+        return Distribution(repository, upstream, load_manifest(repository / "codex-features.json"))
 
 
 def run_installer(
@@ -170,35 +199,39 @@ def test_installed_owner_command_recognizes_the_global_instructions() -> None:
 
 
 def test_architecture_profile_installs_executable_command_and_reports_ownership(
-    tmp_path: Path,
+    tmp_path: Path, isolated_distribution: Distribution,
 ) -> None:
     codex_home = tmp_path / "codex-home"
-    installed = run_installer(codex_home, "--feature", "architecture-profile")
+    dist = isolated_distribution
+    installed = dist.run(codex_home, "--feature", "architecture-profile")
     assert installed.returncode == 0, installed.stderr
 
     command = codex_home / "bin/codex-architect"
     assert command.is_symlink()
-    assert command.resolve() == REPO_ROOT / "scripts/codex_architect.py"
+    revision = dist.manifest["skill_distribution"]["revision"]
+    bundle = dist.repo_root / ".skill-sources" / f"architect-{revision}"
+    assert command.resolve() == bundle / "bin/codex-architect"
+    assert subprocess.check_output([command], text=True).strip() == "fixture"
     assert os.access(command, os.X_OK)
     state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
-    feature = MANIFEST["features"]["architecture-profile"]
+    feature = dist.manifest["features"]["architecture-profile"]
     assert set(state["features"]) == {"architecture-profile"}
     assert state["features"]["architecture-profile"]["version"] == feature["version"]
     assert state["features"]["architecture-profile"]["links"] == feature["links"]
 
-    status = run_installer(codex_home, "--status")
+    status = dist.run(codex_home, "--status")
     assert status.returncode == 0, status.stderr
     assert f'architecture-profile {feature["version"]}' in status.stdout
     assert "stale-" not in status.stdout
     inspected = subprocess.run(
         [
-            str(REPO_ROOT / "scripts/codex_owner.py"),
+            str(dist.repo_root / "scripts/codex_owner.py"),
             "--codex-home", str(codex_home), str(command),
         ],
         cwd=REPO_ROOT, text=True, capture_output=True, check=False,
     )
     assert inspected.returncode == 0, inspected.stderr
-    assert "owner: codex-config" in inspected.stdout
+    assert "owner: https://github.com/alacasse/skills.git" in inspected.stdout
     assert f'feature: architecture-profile {feature["version"]}' in inspected.stdout
 
 
@@ -767,3 +800,105 @@ def test_revision_upgrade_preserves_an_independently_installed_skill(
     state = json.loads((codex_home / STATE_RELATIVE).read_text())
     assert state["features"][first]["version"] == revision
     assert state["features"][second]["version"] == distribution.manifest["skill_distribution"]["revision"]
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
+    tmp_path: Path, isolated_distribution: Distribution, legacy: bool,
+) -> None:
+    dist = isolated_distribution
+    home = tmp_path / "home"
+    name = "architecture-profile"
+    current = dist.manifest["features"][name]["links"]
+    old = [
+        {"source": source, "target": link["target"]}
+        for source, link in zip(
+            ("profiles/architect.config.toml", "profiles/prompts/architect.md", "scripts/codex_architect.py"),
+            current,
+        )
+    ] if legacy else [
+        {"source": ".skill-sources/architect-" + "b" * 40 + "/" + link["target"],
+         "target": link["target"]}
+        for link in current
+    ]
+    for link in old:
+        source = dist.repo_root / link["source"]
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.touch()
+        target = home / link["target"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.symlink_to(source)
+    state = write_state(home, {name: {"version": "1.2.1", "links": old}}, repo_root=dist.repo_root)
+    before = state.read_bytes()
+    paths = [home / link["target"] for link in old]
+    reports = json.loads(subprocess.check_output([
+        dist.repo_root / "scripts/codex_owner.py", "--codex-home", home, "--json", *paths,
+    ]))
+    for report in reports:
+        assert report["status"] == "linked_previous_revision"
+        assert report["installed_version"] == "1.2.1"
+        assert report["owner"] == ("codex-config" if legacy else "https://github.com/alacasse/skills.git")
+    args = ("--feature", name)
+    assert "retarget" in dist.run(home, *args, "--dry-run").stdout
+    assert "1.2.1 (manifest: 1.3.0)" in dist.run(home, "--status").stdout
+    assert state.read_bytes() == before
+
+    skill = home / "skills/architect"
+    if legacy:
+        skill.mkdir(parents=True)
+        (skill / "personal").write_text("keep")
+        blocked = dist.run(home, *args)
+        assert blocked.returncode == 1 and "not managed" in blocked.stderr
+        assert (skill / "personal").read_text() == "keep"
+        assert state.read_bytes() == before
+        assert paths[0].resolve() == dist.repo_root / old[0]["source"]
+        skill.rename(tmp_path / "preserved")
+
+    updated = dist.run(home, *args)
+    assert updated.returncode == 0, updated.stderr
+    for link in current:
+        assert (home / link["target"]).resolve() == dist.repo_root / link["source"]
+    assert json.loads(state.read_text())["features"][name]["links"] == current
+
+    # A retired feature can be pruned without deleting a user's replacement.
+    manifest = dist.repo_root / "codex-features.json"
+    raw = json.loads(manifest.read_text())
+    del raw["project_action"], raw["features"][name], raw["skill_distribution"]["architect"]
+    manifest.write_text(json.dumps(raw))
+    skill.unlink()
+    skill.mkdir()
+    assert "stale-link" in dist.run(home, "--status").stdout
+    assert dist.run(home, "--prune").returncode == 1
+    assert skill.is_dir() and paths[0].is_symlink()
+    skill.rename(tmp_path / "personal")
+    assert dist.run(home, "--prune").returncode == 0
+    assert not paths[0].is_symlink() and (tmp_path / "personal").is_dir()
+
+
+@pytest.mark.parametrize("change", ["modified", "redirect", "extra", "mode", "hardlink"])
+def test_architect_cache_is_verified_offline_before_reuse(
+    tmp_path: Path, isolated_distribution: Distribution, change: str,
+) -> None:
+    dist = isolated_distribution
+    home = tmp_path / "first"
+    args = ("--feature", "architecture-profile")
+    assert dist.run(home, *args).returncode == 0
+    command = (home / "bin/codex-architect").resolve()
+    dist.upstream.rename(tmp_path / "offline")
+    assert dist.run(home, *args).returncode == 0
+    if change == "modified":
+        command.write_text("unexpected")
+    elif change == "redirect":
+        moved = command.with_name("other")
+        command.rename(moved)
+        command.symlink_to(moved)
+    elif change == "extra":
+        (home / "skills/architect/extra").touch()
+    elif change == "mode":
+        command.chmod(0o644)
+    else:
+        (tmp_path / "alias").hardlink_to(command)
+    new = tmp_path / "second"
+    failed = dist.run(new, *args)
+    assert failed.returncode == 1 and "Architect bundle" in failed.stderr
+    assert not new.exists()

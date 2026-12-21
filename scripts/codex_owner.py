@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from typing import Any
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from scripts import architect_bundle
 from scripts.install_codex_config import (
     load_manifest as load_install_manifest,
     load_state,
@@ -126,26 +128,43 @@ def build_owned_links(
         for link in feature.get("links", []):
             source = resolve_loose(repo_root / link["source"])
             target = absolute_loose(codex_home / link["target"])
+            previous_owner = feature.get("owner")
             previous_source = None
             previous_version = None
             if feature.get("owner") and state.get("repo_root") == str(repo_root):
                 recorded = previous_source_for_link(state, feature_name, Path(link["target"]))
                 record = state.get("features", {}).get(feature_name, {})
-                revision = record.get("version", "")
-                expected = repo_root / ".skill-sources" / revision / "skills" / feature_name
-                if (
-                    len(revision) == 40
-                    and all(c in "0123456789abcdef" for c in revision)
-                    and recorded == expected
-                    and recorded != source
-                ):
-                    previous_source = recorded
-                    previous_version = revision
+                version = record.get("version", "")
+                if recorded is not None and recorded != source:
+                    if feature_name == architect_bundle.FEATURE:
+                        legacy = {
+                            "architect.config.toml": "profiles/architect.config.toml",
+                            "prompts/architect.md": "profiles/prompts/architect.md",
+                            "bin/codex-architect": "scripts/codex_architect.py",
+                        }
+                        cache = repo_root / ".skill-sources"
+                        if link["target"] in legacy and recorded == repo_root / legacy[link["target"]]:
+                            previous_source = recorded
+                            previous_owner = "codex-config"
+                        elif cache in recorded.parents:
+                            folder = recorded.relative_to(cache).parts[0]
+                            if (
+                                re.fullmatch(r"architect-[a-f0-9]{40}", folder)
+                                and recorded == cache / folder / link["target"]
+                            ):
+                                previous_source = recorded
+                    elif (
+                        re.fullmatch(r"[a-f0-9]{40}", version)
+                        and recorded == repo_root / ".skill-sources" / version / "skills" / feature_name
+                    ):
+                        previous_source = recorded
+                    previous_version = version
             links.append(
                 {
                     "feature": feature_name,
                     "version": feature.get("version", "unversioned"),
                     "content_owner": feature.get("owner", "codex-config"),
+                    "previous_owner": previous_owner,
                     "previous_source": previous_source,
                     "previous_version": previous_version,
                     "source": source,
@@ -199,6 +218,8 @@ def inspect_path(path: Path, links: list[dict[str, Any]], repo_root: Path) -> di
                 and contains_path(installed_source, resolved) else None
             )
             content_owner = link["content_owner"]
+            if status == "linked_previous_revision" and contains_path(installed_source, resolved):
+                content_owner = link["previous_owner"]
             owner = content_owner if path_in_source or installed_owner else None
             local_content = owner == "codex-config"
             upstream = content_owner != "codex-config"

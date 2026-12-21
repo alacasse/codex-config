@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from scripts import architect_bundle
 from scripts.install_codex_config import (
     InstallError,
     expand_feature_dependencies,
@@ -106,38 +107,20 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
     ]
 
 
-def test_architecture_profile_links_and_relative_prompt_path() -> None:
-    feature = manifest()["features"]["architecture-profile"]
-    assert feature["version"] == "1.2.1"
+def test_architecture_profile_links_share_one_independent_pin() -> None:
+    data = manifest()
+    distribution = data["skill_distribution"]
+    assert distribution["revision"] != architect_bundle.REVISION
+    assert distribution["skills"] == ["dead-surface-audit", "port-by-contract", "test-quality-review"]
+    assert distribution["architect"] is True
+    revision = architect_bundle.REVISION
+    feature = data["features"]["architecture-profile"]
+    assert feature["version"] == "1.3.0"
+    assert feature["owner"] == distribution["repository"]
     assert feature["links"] == [
-        {
-            "source": "profiles/architect.config.toml",
-            "target": "architect.config.toml",
-        },
-        {
-            "source": "profiles/prompts/architect.md",
-            "target": "prompts/architect.md",
-        },
-        {
-            "source": "scripts/codex_architect.py",
-            "target": "bin/codex-architect",
-        },
+        {"source": f".skill-sources/architect-{revision}/{path}", "target": path}
+        for path in ("architect.config.toml", "prompts/architect.md", "bin/codex-architect", "skills/architect")
     ]
-    profile_link, prompt_link, command_link = feature["links"]
-    assert (REPO_ROOT / command_link["source"]).stat().st_mode & 0o111
-    profile = tomllib.loads(
-        (REPO_ROOT / profile_link["source"]).read_text(encoding="utf-8")
-    )
-    assert profile == {
-        "model_instructions_file": "prompts/architect.md",
-        "sandbox_mode": "workspace-write",
-    }
-    relative_prompt = Path(profile["model_instructions_file"])
-    for location in ("source", "target"):
-        assert (
-            Path(profile_link[location]).parent / relative_prompt
-            == Path(prompt_link[location])
-        )
 
 
 def test_dependency_expansion_is_ordered_and_fails_closed() -> None:
@@ -212,6 +195,8 @@ def test_external_skills_expand_to_pinned_default_features() -> None:
 
 
 @pytest.mark.parametrize("change", [
+    {"architect": "a" * 40},
+    {"repository": "https://example.invalid/untrusted"},
     {"revision": "main"},
     {"revision": "A" * 40},
     {"skills": ["../escape"]},

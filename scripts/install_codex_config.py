@@ -18,6 +18,13 @@ from typing import NotRequired, TypedDict, cast
 from urllib.parse import urlsplit
 
 
+if __name__ == "__main__" and not __package__:
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts import architect_bundle
+
+
 STATE_RELATIVE_PATH = Path("codex-config/installed-features.json")
 MANIFEST_NAME = "codex-features.json"
 
@@ -68,6 +75,7 @@ class SkillDistribution(TypedDict):
     repository: str
     revision: str
     skills: list[str]
+    architect: NotRequired[bool]
 
 
 class ProjectAction(LinkRecord):
@@ -106,6 +114,7 @@ class InstallState(TypedDict, total=False):
 class Arguments(argparse.Namespace):
     """Typed command-line arguments."""
 
+    architect_repo: Path | None
     repo_root: str | None
     manifest: str
     codex_home: str
@@ -122,6 +131,10 @@ class Arguments(argparse.Namespace):
 def parse_args() -> Arguments:
     parser = argparse.ArgumentParser(
         description="Install versioned Codex features from this repository."
+    )
+    parser.add_argument(
+        "--architect-repo", type=Path,
+        help="Fetch the pinned Architect generator from this local Git repository.",
     )
     parser.add_argument(
         "--repo-root",
@@ -251,6 +264,21 @@ def expand_skill_distribution(data: dict[str, object]) -> None:
     if len(names) != len(set(names)):
         raise InstallError("skill_distribution contains duplicate skill names")
     features = cast(dict[str, FeatureRecord], data["features"])
+    if "architect" in distribution:
+        feature = features.get(architect_bundle.FEATURE)
+        if (
+            repository != architect_bundle.REPOSITORY
+            or distribution["architect"] is not True
+            or not isinstance(feature, dict)
+            or "links" in feature
+        ):
+            raise InstallError("invalid or unreviewed Architect distribution")
+        base = architect_bundle.location(architect_bundle.REVISION)
+        feature["owner"] = repository
+        feature["links"] = [
+            {"source": str(base / target), "target": target}
+            for target in architect_bundle.TARGETS
+        ]
     for name in names:
         generated: FeatureRecord = {
             "version": revision,
@@ -268,7 +296,11 @@ def expand_skill_distribution(data: dict[str, object]) -> None:
 
 def distributed_names(manifest: Manifest) -> list[str]:
     distribution = manifest.get("skill_distribution")
-    return distribution["skills"] if distribution else []
+    if not distribution:
+        return []
+    if "architect" in distribution:
+        return [*distribution["skills"], architect_bundle.FEATURE]
+    return distribution["skills"]
 
 
 def ensure_skill_sources(repo_root: Path, manifest: Manifest, names: list[str]) -> None:
@@ -448,6 +480,11 @@ def print_status(codex_home: Path, manifest: Manifest) -> None:
             suffix = " [stale feature]"
         elif manifest_version != installed_version:
             suffix = f" (manifest: {manifest_version})"
+        elif (
+            name == architect_bundle.FEATURE and manifest_feature
+            and details.get("links") != manifest_feature.get("links")
+        ):
+            suffix = " (Architect sources changed)"
         print(f"{name} {installed_version}{suffix}")
 
     stale, unresolved = stale_managed_links(codex_home, manifest, state)
@@ -868,6 +905,7 @@ def install_features(
     *,
     dry_run: bool,
     force: bool,
+    architect_repo: Path | None = None,
 ) -> None:
     previous_state = load_state(codex_home)
     previous_features = previous_state.get("features", {})
@@ -878,6 +916,14 @@ def install_features(
         )
     if not dry_run:
         ensure_skill_sources(repo_root, manifest, names)
+        distribution = manifest.get("skill_distribution")
+        if distribution and distribution.get("architect") and architect_bundle.FEATURE in names:
+            try:
+                architect_bundle.ensure(repo_root, architect_repo)
+            except subprocess.CalledProcessError as exc:
+                raise InstallError(f"cannot build Architect: {exc.stderr.strip()}") from exc
+            except (OSError, ValueError) as exc:
+                raise InstallError(f"cannot prepare Architect: {exc}") from exc
     installed_features: dict[str, InstalledFeatureRecord] = {}
     feature_messages: dict[str, str] = {}
     prepared_links: dict[str, list[tuple[Path, Path, Path | None]]] = {}
@@ -1029,6 +1075,7 @@ def main() -> int:
             names,
             dry_run=args.dry_run,
             force=args.force,
+            architect_repo=args.architect_repo,
         )
     except InstallError as exc:
         print(f"install error: {exc}", file=sys.stderr)
@@ -1037,7 +1084,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    # install.sh uses the script path. Keep its caller's working directory.
-    if not __package__:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     raise SystemExit(main())

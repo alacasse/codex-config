@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-21 - Distribute Architect from Skills
+
+Separate copies of Architect could diverge between CLI, Desktop and the launch
+skill. The architecture-profile feature now links all four generated artifacts
+from one verified Skills bundle. It can fetch an unpublished pin from local Git
+with `--architect-repo` and reuses the verified bundle offline. The three
+standalone skills retain their existing pin.
+
+Architect could implement changes itself or leave coordination to the user.
+For requested work outside architecture, the profile now defaults to separate
+normal Codex chats, subject to tool permissions. Architect follows key decisions
+and corrections through verification during the active turn. Design approval
+alone leaves the conversation in design mode.
+
 ## 2026-12-21 - Focus tool output on relevant evidence
 
 Bulk output and repeated reads can crowd out useful evidence. Global

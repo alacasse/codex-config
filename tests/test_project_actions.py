@@ -28,9 +28,18 @@ def projects(tmp_path, monkeypatch):
 
     monkeypatch.setattr(actions, "desktop_roots", discover)
 
+    # These tests exercise project links independently of the Skills build.
+    manifest = json.loads((REPO / "codex-features.json").read_text())
+    del manifest["skill_distribution"]["architect"]
+    manifest["features"]["architecture-profile"]["links"] = [
+        {"source": manifest["project_action"]["source"], "target": "bin/codex-architect"}
+    ]
+    fixture = tmp_path / "actions.json"
+    fixture.write_text(json.dumps(manifest))
+
     def run(*options, expected=0):
         monkeypatch.setattr(
-            sys, "argv", ["install.sh", "--codex-home", str(home), *options]
+            sys, "argv", ["install.sh", "--manifest", str(fixture), "--codex-home", str(home), *options]
         )
         assert installer.main() == expected
 

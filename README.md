@@ -72,7 +72,7 @@ a higher-precedence setting overrides them.
 
 ```bash
 ./install.sh --feature architecture-profile --dry-run
-./install.sh --feature architecture-profile
+./install.sh --feature architecture-profile --architect-repo /path/to/skills
 ```
 
 From the project you want to design, start a new CLI session:
@@ -81,19 +81,43 @@ From the project you want to design, start a new CLI session:
 codex --profile architect
 ```
 
-Start a normal implementation session with `codex` (without the profile). The
-architecture session is a primary collaborator, not a subagent and not native
-Plan Mode. Use the ordinary collaboration mode for open-ended design. It can
-explore a repository, compare alternatives, and write requested documentation,
-contracts, interface and class skeletons, and focused prototypes. It should not
-implement or delegate production behavior without explicit authorization.
+Start a normal implementation session with `codex` (without the profile).
+Architect is your primary design partner. Use ordinary collaboration mode for
+open-ended design, research, code and diff review, examples and documentation.
 
-The installer links `profiles/architect.config.toml` to
-`$CODEX_HOME/architect.config.toml` and `profiles/prompts/architect.md` to
-`$CODEX_HOME/prompts/architect.md` (the default home is `~/.codex`). The relative
-prompt path is intentional and has the same layout in the checkout and installed
-home. Do not copy the prompt into personal `config.toml` or change global
-instructions to activate the profile.
+Design approval alone starts no work. When you ask Architect to proceed with
+work outside architecture, it defaults to delegating to one or more separate
+normal Codex chats. This includes small code edits, skeleton and prototype
+files, refactors and tests. During the active turn, Architect checks important
+decisions, follows up on corrections and verifies results against the design.
+You can explicitly request execution here or skip follow-up. If a tool needs
+additional permission to create a chat or send a message, Architect asks for
+it. If tools are unavailable, it provides a handoff or the last verified status.
+
+The [Skills repository](https://github.com/alacasse/skills) owns the role and
+launcher. The manifest selects them with `skill_distribution.architect`.
+Until the reviewed commit is published, pass `--architect-repo /path/to/skills`
+on the first install, including default and `--all` installs. This option
+fetches the exact Git commit from a local repository and ignores uncommitted
+changes. Without it, a cache miss uses the upstream HTTPS repository.
+
+The installer runs the builtin Architect generator in a fresh checkout with
+temporary homes and no action registration. It verifies and retains one bundle
+at `.skill-sources/architect-<commit>/`. Keep it in place. The four links under
+`$CODEX_HOME` (default `~/.codex`) are `architect.config.toml`,
+`prompts/architect.md`, `bin/codex-architect` and `skills/architect`. The CLI
+profile resolves its relative prompt there. Both **Run: Architect** and
+`$architect` use the same launcher. Preserve and move any separate
+`~/.agents/skills/architect` snapshot outside skill discovery during migration.
+The installer leaves it alone.
+
+To update Architect, review the new Skills commit and generate the four files
+with `skills/agent-role-setup/scripts/install.py --scope user --builtin architect
+--no-action --skills-dir "$CODEX_HOME/skills" --apply` using Python in a clean
+checkout with temporary `HOME` and `CODEX_HOME`. Update `REVISION` and the four
+`sha256sum` values in [architect_bundle.py](scripts/architect_bundle.py) together.
+Test the install in an isolated home. The manifest and the other skills' pin
+stay unchanged when refreshing just this commit.
 
 ### Linux Desktop action
 
@@ -217,7 +241,7 @@ Install an individual skill or install the agents with their review skill:
 ./install.sh --feature custom-agents
 ```
 
-The first install that needs a skill uses Git to fetch the pinned commit and
+The first install that needs one of these three skills uses Git to fetch the pinned commit and
 stores it under `.skill-sources/<revision>/` in this checkout. Keep that
 directory in place while installed skills link to it. Subsequent installs can
 reuse the same revision offline. `--dry-run` previews the links without
