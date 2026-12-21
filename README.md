@@ -111,6 +111,12 @@ profile resolves its relative prompt there. Both **Run: Architect** and
 `~/.agents/skills/architect` snapshot outside skill discovery during migration.
 The installer leaves it alone.
 
+When upgrading from the old local profile, save any local edits before updating
+the checkout. Rerun `./install.sh --feature architecture-profile` with the same
+checkout and Codex home. The installer can retarget recorded links even after
+their old sources disappear. Project action status and pruning work without
+the bundle.
+
 To update Architect, review the new Skills commit and generate the four files
 with `skills/agent-role-setup/scripts/install.py --scope user --builtin architect
 --no-action --skills-dir "$CODEX_HOME/skills" --apply` using Python in a clean

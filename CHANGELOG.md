@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21 - Remove the local Architect implementation
+
+Desktop project discovery still imported the old launcher. It now uses a
+dedicated client for `project/list`, so status and pruning remain available
+without an installed role. The profile, prompt and launcher now live only in
+Skills. Recorded links can be upgraded after their old sources disappear.
+
 ## 2026-12-21 - Distribute Architect from Skills
 
 Separate copies of Architect could diverge between CLI, Desktop and the launch

@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .codex_architect import app_server
+from .project_discovery import desktop_roots
 from .project_exclude import TARGET, GitExclude, inspect_git
 
 
@@ -56,11 +56,6 @@ def save(home: Path, records: dict[Path, Record]) -> None:
         json.dump(data, out, sort_keys=True, indent=2)
         out.write("\n")
     Path(out.name).replace(path)
-
-
-async def desktop_roots(home: Path) -> dict[Path, set[str]]:
-    async with app_server(home) as server:
-        return await server.project_roots()
 
 
 def existing_environment(root: Path) -> bool:

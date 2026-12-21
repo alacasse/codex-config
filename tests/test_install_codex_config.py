@@ -838,6 +838,11 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
         assert report["status"] == "linked_previous_revision"
         assert report["installed_version"] == "1.2.1"
         assert report["owner"] == ("codex-config" if legacy else "https://github.com/alacasse/skills.git")
+    if legacy:
+        # Updating the checkout removes the old files before the installer runs.
+        for link in old:
+            (dist.repo_root / link["source"]).unlink()
+        assert all(path.is_symlink() and not path.exists() for path in paths)
     args = ("--feature", name)
     assert "retarget" in dist.run(home, *args, "--dry-run").stdout
     assert "1.2.1 (manifest: 1.3.0)" in dist.run(home, "--status").stdout
