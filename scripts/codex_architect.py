@@ -96,12 +96,20 @@ class AppServer:
                             f"Project overrides {key}. Resolve the conflict first."
                         )
 
+        # Match Desktop's catalog format from creation, without overriding an
+        # explicit opt-out in the effective local configuration. Keep this RPC
+        # setting separate from the strict, two-field Architect profile.
+        thread_config: dict[str, Any] = dict(profile)
+        features = config["config"].get("features", {})
+        if features.get("skill_catalog_deltas") is not False:
+            thread_config["features.skill_catalog_deltas"] = True
+
         result = await self.request(
             "thread/start",
             cwd=str(cwd),
             projectId=project_id,
             threadSource="user",
-            config=profile,
+            config=thread_config,
             ephemeral=False,
         )
         thread = result["thread"]

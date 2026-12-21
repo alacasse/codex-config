@@ -134,7 +134,10 @@ handler. The embedded [app-server](https://learn.chatgpt.com/docs/app-server)
 does not accept `--profile`. The launcher reads the installed profile, resolves
 the prompt path and passes its two settings to `thread/start`. It rejects
 unsupported profile fields and conflicting project settings. It writes no
-configuration, database or session files directly.
+configuration, database or session files directly. To avoid a catalog-format
+transition on Desktop resume, it also defaults `features.skill_catalog_deltas`
+to `true` for this RPC only; an explicit `false` in the effective configuration
+is left untouched, and ordinary chats are unaffected.
 
 The launcher names the thread and uses `thread/inject_items` to persist the
 initial context with a model-visible developer message,

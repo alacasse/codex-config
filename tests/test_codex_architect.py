@@ -62,10 +62,14 @@ for line in sys.stdin:
                 other["roots"] = target["roots"]
             reply["result"] = {"data": [other], "nextCursor": "last"}
     if method == "config/read":
-        reply["result"] = {"layers": [{
-            "name": {"type": "project"},
-            "config": {"sandbox_mode": "read-only"} if case == "conflict" else {},
-        }]}
+        config = {}
+        if case in ("catalog_enabled", "catalog_disabled"):
+            config["features"] = {"skill_catalog_deltas": case == "catalog_enabled"}
+        project = {"sandbox_mode": "read-only"} if case == "conflict" else {}
+        reply["result"] = {
+            "config": config,
+            "layers": [{"name": {"type": "project"}, "config": project}],
+        }
     if method == "thread/start":
         print(json.dumps({"method": "thread/started", "params": {}}))
         reply["result"] = {
@@ -128,6 +132,7 @@ def test_new_project_thread_released_before_open(
         "config": {
             "model_instructions_file": str(workspace.parent / "home/design.md"),
             "sandbox_mode": "workspace-write",
+            "features.skill_catalog_deltas": True,
         },
     }
     assert calls[6]["params"] == {"name": "Architect", "threadId": TID}
@@ -180,5 +185,33 @@ def test_failed_opener_leaves_recovery_link(
 
 def test_empty_prompt_fails_before_starting_server(workspace: Path) -> None:
     (workspace.parent / "home/design.md").write_text("  \n")
+    assert launcher.main() == 1
+    assert not (workspace / "requests").exists()
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_catalog_format_respects_explicit_effective_setting(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    monkeypatch.setenv("CASE", "catalog_enabled" if enabled else "catalog_disabled")
+    assert launcher.main() == 0
+    config = next(
+        call["params"]["config"]
+        for call in requests(workspace)
+        if call["method"] == "thread/start"
+    )
+    if enabled:
+        assert config["features.skill_catalog_deltas"] is True
+    else:
+        assert "features.skill_catalog_deltas" not in config
+    assert launcher.load_profile(workspace.parent / "home") == {
+        "model_instructions_file": str(workspace.parent / "home/design.md"),
+        "sandbox_mode": "workspace-write",
+    }
+
+
+def test_catalog_flag_not_accepted_in_strict_profile(workspace: Path) -> None:
+    with (workspace.parent / "home/architect.config.toml").open("a") as file:
+        file.write("features.skill_catalog_deltas = true\n")
     assert launcher.main() == 1
     assert not (workspace / "requests").exists()

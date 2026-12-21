@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21 - Align the Architect skill catalog format at creation
+
+Desktop resume could republish the skill catalog after an Architect chat was
+created with the older format. Set `features.skill_catalog_deltas=true` only
+for the launcher's `thread/start` RPC, unless the effective configuration
+explicitly disables it. Keep the strict profile and ordinary chats unchanged.
+
 ## 2026-12-12 - Make engineering tradeoffs explicit in Architect
 
 The Architect prompt left guidance on code quality, security and resilience
