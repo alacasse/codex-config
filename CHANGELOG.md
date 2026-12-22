@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 - Avoid repeat approval for project instructions
+
+Informal filenames could trigger a second approval request. Global instructions
+3.12.0 now accept a clear request identifying the file and allow project
+instructions as part of requested private repository setup. Public repositories
+and those with unknown visibility still require explicit file-specific approval.
+
 ## 2026-12-22 - Install a single reviewed release for roles
 
 Architect and personal Teacher shortcuts had different rules for first

@@ -185,11 +185,19 @@ documentation; keep global configuration project-neutral.
 
 ## Instruction-file ownership
 
-Before editing an `AGENTS.md` or `CLAUDE.md`, classify the target as global
-configuration, public repository guidance, or a local overlay. In commentary,
-state the exact target, owner, and governing instruction before editing. Route
-the change to the established owner. Changing a public repository instruction
-file requires explicit authorization naming that file.
+Before creating or editing an `AGENTS.md` or `CLAUDE.md`, classify the target
+as global configuration, public or private repository guidance, or a local
+overlay. State the exact target, owner, and governing instruction in commentary
+before making the change. Route it to the established owner. Keep personal
+preferences in global configuration or a local overlay.
+
+A clear user request to create or edit an identifiable instruction file is
+explicit authorization, even in a public repository. Use context to resolve
+informal filenames. Do not ask again. In a confirmed private repository,
+proceed when the requested setup includes project instructions. If the
+repository is public or its visibility is unknown, ask before creating or
+editing repository instructions unless the user explicitly authorized that
+change to that file.
 
 ## Codex configuration ownership
 
