@@ -103,7 +103,7 @@ def test_default_and_all_feature_selection() -> None:
     assert "researcher-profile" not in defaults
     assert "challenger-profile" not in defaults
     assert "experimenter-profile" not in defaults
-    assert data["features"]["agent-role-tools"]["version"] == "1.3.0"
+    assert data["features"]["agent-role-tools"]["version"] == "1.3.1"
     roles = [
         "teacher-profile", "researcher-profile", "challenger-profile",
         "experimenter-profile", "architecture-profile",

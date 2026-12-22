@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 - Request one-time access before restricted Desktop launches
+
+Linux Desktop needs writable Codex home state even for launcher verification.
+When the sandbox makes that home read-only, the first attempt could fail
+during initialization. Agent-role-tools 1.3.1 pins Skills `bc6c6d8`. Its
+launch and setup guides now direct Codex to verify the command and request
+one-time approval on the first call, including `--check`, when allowed.
+The five role profiles and their permissions are unchanged.
+
 ## 2026-12-22 - Update the three standalone Skills
 
 Fresh installations lacked the latest review guidance. Pin Skills
