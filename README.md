@@ -60,7 +60,7 @@ The repository root `AGENTS.md` contains development instructions for this
 repository. The separate `global/AGENTS.md` is installed as the Codex-home
 `AGENTS.md`, so repository paths and policies do not leak into other projects.
 
-## Architect, Teacher and Researcher profiles
+## Architect, Teacher, Researcher, Challenger and Experimenter profiles
 
 The default install also makes the optional `architect` configuration profile
 available. Installing it does not activate it or change the ordinary Codex
@@ -85,9 +85,9 @@ Start a normal implementation session with `codex` (without the profile).
 Architect is your primary design partner. Use ordinary collaboration mode for
 open-ended design, research, code and diff review, examples and documentation.
 
-Design approval alone starts no work. When you ask Architect to proceed with
-work outside architecture, it defaults to delegating to one or more separate
-normal Codex chats. This includes small code edits, skeleton and prototype
+Design approval alone starts no work. With your explicit authorization to
+delegate implementation, Architect uses separate normal Codex chats by
+default. This includes small code edits, skeleton and prototype
 files, refactors and tests. During the active turn, Architect checks important
 decisions, follows up on corrections and verifies results against the design.
 You can explicitly request execution here or skip follow-up. If a tool needs
@@ -96,10 +96,28 @@ it. If tools are unavailable, it provides a handoff or the last verified status.
 
 ### Install or upgrade roles
 
-Teacher and Researcher are opt-in. For a fresh home, install either role
-with `./install.sh --feature teacher-profile` or
-`./install.sh --feature researcher-profile`. Start a CLI session with
-`codex --profile teacher` or `codex --profile researcher`.
+Teacher, Researcher, Challenger and Experimenter are opt-in. For a fresh
+home, install Experimenter with `./install.sh --feature experimenter-profile`
+and start it with `codex --profile experimenter`. Substitute `teacher`,
+`researcher` or `challenger` in both commands for the other roles.
+
+Experimenter designs a reproducible comparison. It starts with a protocol
+and read-only inspection. Only the user's direct, explicit authorization
+in the Experimenter chat can permit an isolated local trial, including
+setup and cleanup. An Architect assignment alone cannot authorize a run.
+The profile keeps the standard workspace sandbox.
+
+In a new local Desktop chat, ask “Open Challenger” for an empty conversation
+or “Ask `$challenger` to check the retry guarantee in design.md” to give it
+a task. Personal shortcuts work across projects without a project action.
+Challenger looks for a reachable counterexample, then rechecks it when the
+proposal changes. Its read-only scope comes from the prompt. The profile
+keeps the standard workspace sandbox.
+
+To let Architect choose specialists, give it a specific assignment such as
+“Review our retry guarantee. Use the sessions you need, monitor results
+and follow up on gaps.” Consent applies to that assignment in this chat.
+An opening request alone authorizes no first task or follow-up.
 
 Researcher investigates a question and synthesizes the evidence. Its prompt
 asks it to work read-only by default. The profile allows workspace writes
@@ -107,18 +125,18 @@ for authorized research documents. Architect can use a separate Researcher
 conversation for deeper investigation with your permission.
 
 For upgrades, use the same persistent checkout. Select every installed role
-and any role you want to add. For example, to add Researcher alongside
-Architect and Teacher without installing other features, run:
+and any role you want to add. For example, to add Experimenter to the other
+four roles without installing unrelated features, use this sequence.
 
 ```bash
 ./install.sh --status
-roles=architecture-profile,teacher-profile,researcher-profile
+roles=architecture-profile,teacher-profile,researcher-profile,challenger-profile,experimenter-profile
 ./install.sh --feature "$roles" --dry-run
 ./install.sh --feature "$roles"
 ./install.sh --status
 ```
 
-All three features require `agent-role-tools`, installed once before their
+All five features require `agent-role-tools`, installed once before their
 shortcuts. It links `skills/agent-role-setup` and `skills/agent-role-launch`.
 Each role links `<role>.config.toml`, `prompts/<role>.md`, `bin/codex-<role>`
 and `skills/<role>` under `$CODEX_HOME` (default `~/.codex`). A partial
@@ -126,14 +144,27 @@ upgrade stops if the omitted role would use a different release. Inspect
 each reported consumer. A cold dry run plans links without fetching files.
 The actual install verifies the complete bundle before switching links.
 
-[Skills](https://github.com/alacasse/skills) owns the three roles, the generator
+[Skills](https://github.com/alacasse/skills) owns the five roles, the generator
 and the launch procedure. The existing `skill_distribution.architect` switch
 selects the reviewed release. A clean Git fetch from GitHub (or the same
-commit via `--architect-repo /path/to/skills`) supplies the three shortcuts
+commit via `--architect-repo /path/to/skills`) supplies the five shortcuts
 and both shared skills.
 Keep `.skill-sources/architect-<commit>/` and previous bundles in place.
 Use `python3 -EsB` when running the installed setup script to avoid bytecode
-in the verified cache. Custom roles remain separately managed.
+in the verified cache.
+
+Each built-in Codex prompt contains the exact bytes of `assets/<role>.md`,
+two LF bytes and `assets/delegation.md` from `agent-role-setup`. The installer
+checks both hashes and composition. The shared rules let each primary role
+use subagents within its mandate. They report only to their lead and may
+neither delegate further nor access other chats. Only Architect can
+coordinate conversations under an explicit user mandate.
+
+Custom roles and variants stay separate. In the setup skill, renaming a
+built-in keeps the shared instructions. A custom `--prompt` supplies the
+entire base instead. Each `--extra-prompt` appends a snapshot in argument
+order. Adding a local action can preserve a recognized prior snapshot.
+Use a distinct name and title to compare versions.
 
 **Migrating personal files and rolling back**
 
@@ -205,10 +236,23 @@ name = "Researcher"
 icon = "tool"
 platform = "linux"
 command = 'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-researcher" --title=Researcher'
+
+[[actions]]
+name = "Challenger"
+icon = "tool"
+platform = "linux"
+command = 'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-challenger" --title=Challenger'
+
+[[actions]]
+name = "Experimenter"
+icon = "tool"
+platform = "linux"
+command = 'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-experimenter" --title=Experimenter'
 ```
 
-Press **Ctrl+Shift+P** in a local conversation and choose **Run: Researcher**,
-**Run: Teacher** or **Run: Architect**. Each opens a new empty conversation.
+Press **Ctrl+Shift+P** in a local conversation and choose **Run: Experimenter**,
+**Run: Challenger**, **Run: Researcher**, **Run: Teacher** or **Run: Architect**.
+Each opens a new empty conversation.
 The current chat keeps its role. Installing the home features does not add
 project actions. Bulk distribution remains Architect-only. In a project
 using the shared symlink, you can open Researcher from the project root

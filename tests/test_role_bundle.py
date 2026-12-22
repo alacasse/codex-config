@@ -2,17 +2,28 @@
 
 import hashlib
 
+import pytest
+
 from scripts import architect_bundle as bundle
 
 
 def test_complete_release_inventory():
-    assert bundle.REVISION == "d9f645a09ebea356f99067c0a031697d55edf324"
+    assert bundle.REVISION == "f7c8d31d6638504153c9b3f4831e938653e26fc2"
     assert set(bundle.FEATURES) == {
         bundle.FEATURE,
         bundle.TEACHER,
         bundle.RESEARCHER,
+        bundle.CHALLENGER,
+        bundle.EXPERIMENTER,
         bundle.SHARED,
     }
+    assert list(bundle.ROLES.values()) == [
+        "architect",
+        "teacher",
+        "researcher",
+        "challenger",
+        "experimenter",
+    ]
     for targets in bundle.FEATURES.values():
         for target in targets:
             assert target in bundle.SHA256 or any(
@@ -20,14 +31,11 @@ def test_complete_release_inventory():
             ), target
     for name in ("agent-role-setup", "agent-role-launch"):
         assert f"skills/{name}/SKILL.md" in bundle.SHA256
-    assert (
-        bundle.SHA256["prompts/teacher.md"]
-        == "d3950a5d04348db7555438f6731c9306a0d9892443df08d1f081edeb847c0e56"
-    )
+    assert "skills/agent-role-setup/assets/delegation.md" in bundle.SHA256
 
 
 def test_role_profiles_keep_workspace_defaults_and_builtin_prompts():
-    for role in ("architect", "teacher", "researcher"):
+    for role in bundle.ROLES.values():
         profile = (
             f'model_instructions_file = "prompts/{role}.md"\n'
             'sandbox_mode = "workspace-write"\n'
@@ -36,8 +44,27 @@ def test_role_profiles_keep_workspace_defaults_and_builtin_prompts():
             bundle.SHA256[f"{role}.config.toml"]
             == hashlib.sha256(profile.encode()).hexdigest()
         )
-        assert (
-            bundle.SHA256[f"prompts/{role}.md"]
-            == bundle.SHA256[f"skills/agent-role-setup/assets/{role}.md"]
-        )
+        assert f"skills/agent-role-setup/assets/{role}.md" in bundle.SHA256
         assert f"skills/{role}/SKILL.md" in bundle.SHA256
+
+
+@pytest.mark.parametrize("role", bundle.ROLES.values())
+@pytest.mark.parametrize("bad_suffix", [b"", b"\nshared", b"\n\nshared\n\nshared"])
+def test_composition_is_checked_even_when_inventory_matches(
+    tmp_path, monkeypatch, role, bad_suffix
+):
+    assets = tmp_path / "skills/agent-role-setup/assets"
+    assets.mkdir(parents=True)
+    (assets / "delegation.md").write_bytes(b"shared")
+    prompts = tmp_path / "prompts"
+    prompts.mkdir()
+    for slug in bundle.ROLES.values():
+        source = slug.encode() + b"\n"
+        (assets / f"{slug}.md").write_bytes(source)
+        suffix = bad_suffix if slug == role else b"\n\nshared"
+        (prompts / f"{slug}.md").write_bytes(source + suffix)
+    monkeypatch.setattr(bundle, "SHA256", bundle.inventory(tmp_path))
+    with pytest.raises(
+        ValueError, match=f"invalid built-in prompt composition: {role}"
+    ):
+        bundle.verify(tmp_path)

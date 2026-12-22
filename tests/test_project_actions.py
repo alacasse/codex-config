@@ -31,7 +31,10 @@ def projects(tmp_path, monkeypatch):
     # These tests exercise project links independently of the Skills build.
     manifest = json.loads((REPO / "codex-features.json").read_text())
     del manifest["skill_distribution"]["architect"]
-    for name in ("agent-role-tools", "teacher-profile", "researcher-profile"):
+    for name in (
+        "agent-role-tools", "teacher-profile", "researcher-profile",
+        "challenger-profile", "experimenter-profile",
+    ):
         del manifest["features"][name]
     del manifest["features"]["architecture-profile"]["requires"]
     manifest["features"]["architecture-profile"]["links"] = [
@@ -144,7 +147,9 @@ def test_bulk_sync_preserves_documented_local_role_actions(projects, tmp_path):
     actions_toml = example.split("```toml\n", 1)[1].split("```", 1)[0]
     content = 'version = 1\nname = "Local"\n[setup]\nscript = "make setup"\n' + actions_toml
     entries = tomllib.loads(content)["actions"]
-    assert [entry["name"] for entry in entries] == ["Architect", "Teacher", "Researcher"]
+    assert [entry["name"] for entry in entries] == [
+        "Architect", "Teacher", "Researcher", "Challenger", "Experimenter",
+    ]
     assert entries[0] == tomllib.loads(SOURCE.read_text())["actions"][0]
     for entry in entries[1:]:
         title = entry["name"]

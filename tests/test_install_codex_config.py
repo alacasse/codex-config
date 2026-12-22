@@ -51,9 +51,10 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
         (skill / "SKILL.md").write_text(f"---\nname: {name}\n---\n{name}\n")
     # The isolated installer trusts a synthetic generator commit for offline tests.
     outputs = {}
-    for role in ("architect", "teacher", "researcher"):
+    roles = ("architect", "teacher", "researcher", "challenger", "experimenter")
+    for role in roles:
         outputs[f"{role}.config.toml"] = f'model_instructions_file = "prompts/{role}.md"\n'
-        outputs[f"prompts/{role}.md"] = "fixture prompt"
+        outputs[f"prompts/{role}.md"] = f"{role} prompt\n\nshared guidance"
         outputs[f"bin/codex-{role}"] = "#!/bin/sh\necho fixture\n"
         outputs[f"skills/{role}/SKILL.md"] = "fixture skill"
     generator = upstream / "skills/agent-role-setup/scripts/install.py"
@@ -74,6 +75,13 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
         skill.mkdir(exist_ok=True)
         (skill / "SKILL.md").write_text(name)
         outputs[f"skills/{name}/SKILL.md"] = name
+    assets = upstream / "skills/agent-role-setup/assets"
+    assets.mkdir()
+    for name in (*roles, "delegation"):
+        content = "shared guidance" if name == "delegation" else f"{name} prompt"
+        asset = assets / f"{name}.md"
+        asset.write_text(content)
+        outputs[str(asset.relative_to(upstream))] = content
     outputs["skills/agent-role-setup/scripts/install.py"] = generator.read_text()
     subprocess.run(["git", "init", "-q", str(upstream)], check=True)
     subprocess.run(["git", "-C", str(upstream), "add", "."], check=True)
@@ -209,6 +217,8 @@ def test_installed_owner_command_recognizes_the_global_instructions() -> None:
     ("architect", "architecture-profile"),
     ("teacher", "teacher-profile"),
     ("researcher", "researcher-profile"),
+    ("challenger", "challenger-profile"),
+    ("experimenter", "experimenter-profile"),
 ])
 def test_role_installs_executable_command_and_reports_ownership(
     tmp_path: Path, isolated_distribution: Distribution, role: str, name: str,
@@ -857,7 +867,7 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
         assert all(path.is_symlink() and not path.exists() for path in paths)
     args = ("--feature", name)
     assert "retarget" in dist.run(home, *args, "--dry-run").stdout
-    assert "1.2.1 (manifest: 1.5.0)" in dist.run(home, "--status").stdout
+    assert "1.2.1 (manifest: 1.7.0)" in dist.run(home, "--status").stdout
     assert state.read_bytes() == before
 
     skill = home / "skills/architect"
@@ -880,7 +890,10 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
     # A retired feature can be pruned without deleting a user's replacement.
     manifest = dist.repo_root / "codex-features.json"
     raw = json.loads(manifest.read_text())
-    for role in ("agent-role-tools", "teacher-profile", "researcher-profile"):
+    for role in (
+        "agent-role-tools", "teacher-profile", "researcher-profile",
+        "challenger-profile", "experimenter-profile",
+    ):
         del raw["features"][role]
     del raw["project_action"], raw["features"][name], raw["skill_distribution"]["architect"]
     manifest.write_text(json.dumps(raw))
@@ -923,13 +936,16 @@ def test_architect_cache_is_verified_offline_before_reuse(
     assert not new.exists()
 
 
-@pytest.mark.parametrize("role", ["teacher", "researcher"])
+@pytest.mark.parametrize("role", ["teacher", "researcher", "challenger", "experimenter"])
 def test_role_release_partial_upgrade_and_missing_launch(
     tmp_path: Path, isolated_distribution: Distribution, role: str,
 ) -> None:
     dist = isolated_distribution
     home = tmp_path / "home"
-    profiles = "architecture-profile,teacher-profile,researcher-profile"
+    profiles = (
+        "architecture-profile,teacher-profile,researcher-profile,"
+        "challenger-profile,experimenter-profile"
+    )
     assert dist.run(home, "--feature", profiles).returncode == 0
     assert dist.run(home, "--feature", "agent-role-tools").returncode == 0
     path = home / STATE_RELATIVE
@@ -955,7 +971,9 @@ def test_role_release_partial_upgrade_and_missing_launch(
         assert failed.returncode == 1 and "incomplete" in failed.stderr
 
 
-@pytest.mark.parametrize("skill", ["teacher", "researcher", "agent-role-setup", "agent-role-launch"])
+@pytest.mark.parametrize("skill", [
+    "teacher", "researcher", "challenger", "experimenter", "agent-role-setup", "agent-role-launch",
+])
 def test_personal_role_discovery_conflict(
     tmp_path: Path, isolated_distribution: Distribution, monkeypatch: pytest.MonkeyPatch, skill: str,
 ) -> None:
@@ -964,7 +982,7 @@ def test_personal_role_discovery_conflict(
     personal = tmp_path / ".agents/skills" / skill
     personal.mkdir(parents=True)
     (personal / "SKILL.md").write_text("personal")
-    profile = "researcher-profile" if skill == "researcher" else "teacher-profile"
+    profile = "teacher-profile" if skill.startswith("agent-role-") else f"{skill}-profile"
     blocked = isolated_distribution.run(home, "--feature", profile)
     assert blocked.returncode == 1 and "duplicate skill" in blocked.stderr
     assert not home.exists()
@@ -1005,7 +1023,7 @@ def test_interrupted_role_switch_restores_shortcuts_before_tools(
         removed.append(path)
 
     def interrupt(*_):
-        assert not during_retarget and (home / "skills/researcher").is_symlink()
+        assert not during_retarget and (home / "skills/experimenter").is_symlink()
         removed.clear()
         raise KeyboardInterrupt
 
@@ -1016,12 +1034,15 @@ def test_interrupted_role_switch_restores_shortcuts_before_tools(
             with pytest.raises(KeyboardInterrupt):
                 installer.install_features(
                     dist.repo_root, home, dist.repo_root / "codex-features.json", dist.manifest,
-                    ["agent-role-tools", "architecture-profile", "teacher-profile", "researcher-profile"],
+                    ["agent-role-tools", "architecture-profile", "teacher-profile",
+                     "researcher-profile", "challenger-profile", "experimenter-profile"],
                     dry_run=False, force=False,
                 )
             assert state.read_bytes() == before
             assert {p: p.readlink() for p in home.rglob("*") if p.is_symlink()} == originals
             if not during_retarget:
-                assert removed[0] == home / "skills/researcher"
+                assert removed[0] == home / "skills/experimenter"
+                assert home / "skills/challenger" in removed[:-2]
+                assert home / "skills/researcher" in removed[:-2]
                 assert home / "skills/teacher" in removed[:-2]
                 assert removed[-2:] == [home / "skills/agent-role-launch", home / "skills/agent-role-setup"]

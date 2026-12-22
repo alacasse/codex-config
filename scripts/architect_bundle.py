@@ -17,11 +17,19 @@ from pathlib import Path
 FEATURE = "architecture-profile"
 REPOSITORY = "https://github.com/alacasse/skills.git"
 # A manifest can select this reviewed generator, never authorize new code.
-REVISION = "d9f645a09ebea356f99067c0a031697d55edf324"
+REVISION = "f7c8d31d6638504153c9b3f4831e938653e26fc2"
 SHARED = "agent-role-tools"
 TEACHER = "teacher-profile"
 RESEARCHER = "researcher-profile"
-ROLES = {FEATURE: "architect", TEACHER: "teacher", RESEARCHER: "researcher"}
+CHALLENGER = "challenger-profile"
+EXPERIMENTER = "experimenter-profile"
+ROLES = {
+    FEATURE: "architect",
+    TEACHER: "teacher",
+    RESEARCHER: "researcher",
+    CHALLENGER: "challenger",
+    EXPERIMENTER: "experimenter",
+}
 FEATURES: dict[str, tuple[str, ...]] = {
     SHARED: ("skills/agent-role-setup", "skills/agent-role-launch"),
     **{
@@ -45,6 +53,14 @@ def verify(bundle: Path) -> None:
     """Validate before publication and on every reuse, including the skill directory."""
     if inventory(bundle, approved=True) != SHA256:
         raise ValueError(f"incomplete or modified Architect bundle: {bundle}")
+
+    # Only read known regular files after validating the entire tree.
+    assets = bundle / "skills/agent-role-setup/assets"
+    delegation = (assets / "delegation.md").read_bytes()
+    for role in ROLES.values():
+        expected = (assets / f"{role}.md").read_bytes() + b"\n\n" + delegation
+        if (bundle / f"prompts/{role}.md").read_bytes() != expected:
+            raise ValueError(f"invalid built-in prompt composition: {role}")
 
 
 def inventory(bundle: Path, *, approved: bool = False) -> dict[str, str]:

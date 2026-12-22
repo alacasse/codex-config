@@ -38,6 +38,8 @@ def test_manifest_is_complete_and_local_sources_exist() -> None:
         "architecture-profile",
         "teacher-profile",
         "researcher-profile",
+        "challenger-profile",
+        "experimenter-profile",
         "agent-role-tools",
         *data["skill_distribution"]["skills"],
     }
@@ -99,9 +101,14 @@ def test_default_and_all_feature_selection() -> None:
     assert "architecture-profile" in defaults
     assert "teacher-profile" not in defaults
     assert "researcher-profile" not in defaults
-    assert expand_feature_dependencies(
-        ["teacher-profile", "researcher-profile", "architecture-profile"], data["features"]
-    ) == ["agent-role-tools", "teacher-profile", "researcher-profile", "architecture-profile"]
+    assert "challenger-profile" not in defaults
+    assert "experimenter-profile" not in defaults
+    assert data["features"]["agent-role-tools"]["version"] == "1.3.0"
+    roles = [
+        "teacher-profile", "researcher-profile", "challenger-profile",
+        "experimenter-profile", "architecture-profile",
+    ]
+    assert expand_feature_dependencies(roles, data["features"]) == ["agent-role-tools", *roles]
     assert set(all_features) == set(data["features"])
 
 
@@ -116,9 +123,11 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
 
 
 @pytest.mark.parametrize(("role", "name", "version"), [
-    ("architect", "architecture-profile", "1.5.0"),
-    ("teacher", "teacher-profile", "1.0.1"),
-    ("researcher", "researcher-profile", "1.0.0"),
+    ("architect", "architecture-profile", "1.7.0"),
+    ("teacher", "teacher-profile", "1.1.0"),
+    ("researcher", "researcher-profile", "1.1.0"),
+    ("challenger", "challenger-profile", "1.1.0"),
+    ("experimenter", "experimenter-profile", "1.0.0"),
 ])
 def test_role_links_share_one_independent_pin(role: str, name: str, version: str) -> None:
     data = manifest()

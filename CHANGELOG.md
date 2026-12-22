@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-22 - Add Experimenter and verify delegation instructions for five roles
+
+The previous roles could investigate evidence and challenge a design but
+lacked a dedicated role for controlled comparisons. Skills `f7c8d31` adds
+opt-in experimenter-profile 1.0.0 and shared limits on delegation. Running
+a trial requires explicit authorization in the Experimenter chat. The
+installer checks each role's exact composition before switching links.
+Upgrade agent-role-tools to 1.3.0, architecture-profile to 1.7.0 and
+teacher-profile, researcher-profile and challenger-profile to 1.1.0.
+The default role selection and bulk Architect action stay unchanged.
+
+## 2026-12-22 - Install Challenger locally and update Architect supervision
+
+The previous release could delegate research but lacked a role for checking
+design guarantees. Add opt-in challenger-profile 1.0.0 and distribute Skills
+`7f2f28e` through agent-role-tools 1.2.0. With a user mandate, architecture-profile
+1.6.0 can select specialists, follow their work and verify counterexamples on
+revision. Existing Teacher and Researcher prompts, permissions, shared project
+actions and the independent skill distribution pin stay unchanged.
+
 ## 2026-12-22 - Distribute Researcher on request
 
 Architect can now request a dedicated investigation, but the prior Skills
