@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-22 - Launch Architect from the selected Codex home
+
+The project action hint could launch another installation when the shell
+used a different Codex home. Print the selected launcher path and set
+`CODEX_HOME` for that command, quoting both paths for the shell.
+
 ## 2026-12-22 - Add Experimenter and verify delegation instructions for five roles
 
 The previous roles could investigate evidence and challenge a design but

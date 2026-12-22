@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shlex
 import tempfile
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -206,12 +207,13 @@ def sync(
         " ".join(f"{k}={v}" for k, v in sorted(counts.items())),
     )
     if not dry_run and not prune and any(counts[k] for k in ("ok", "link", "update")):
+        quoted_home = shlex.quote(str(home))
         print(
             "Menu visibility is unverified. In an existing local chat, use Ctrl+Shift+P "
             "and search for Run: Architect.\n"
             "If missing, wait a few seconds, switch to another project and return "
             "to the chat.\n"
-            'Or run "${CODEX_HOME:-$HOME/.codex}/bin/codex-architect" '
+            f"Or run CODEX_HOME={quoted_home} {quoted_home}/bin/codex-architect "
             "from the project root to open a new Architect chat."
         )
     return int(bool(counts["error"]))

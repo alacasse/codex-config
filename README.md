@@ -322,9 +322,11 @@ chat can keep an earlier list of environments until the view reloads.
 
 If the action is still missing, check the selected local environment and
 the status output. With Git-based diffs enabled, Desktop can omit the
-action when it detects no repository. You can launch Architect directly
-from the exact Desktop project root, including outside Git, with the
-[terminal command above](#linux-desktop-action).
+action when it detects no repository. From the exact Desktop project root,
+including outside Git, run the command printed by the installer or
+`--project-actions --status`. It selects the launcher and sets `CODEX_HOME`
+for that invocation using the same home you passed to the installer.
+The shared Desktop action still uses Desktop's own environment.
 
 - Each eligible root gets a symlink at `.codex/environments/environment.toml`.
   Edit [the shared environment](profiles/architect.environment.toml) in this

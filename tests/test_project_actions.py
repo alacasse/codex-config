@@ -19,7 +19,7 @@ SOURCE = REPO / "profiles/architect.environment.toml"
 
 @pytest.fixture
 def projects(tmp_path, monkeypatch):
-    home = tmp_path / "home"
+    home = tmp_path / "Codex user's $home"
     roots = {}
 
     async def discover(requested_home):
@@ -126,6 +126,30 @@ def test_action_output_distinguishes_disk_setup_from_menu_visibility(
 
     run("--project-actions", "--prune")
     assert "Run: Architect" not in capsys.readouterr().out
+
+
+def test_launch_hint_uses_selected_home_after_switching_projects(
+    projects, tmp_path, capsys, monkeypatch
+):
+    home, roots, run = projects
+    checkout = tmp_path / "checkout"
+    make_repo(checkout)
+    roots[checkout] = {"p1"}
+    run("--project-actions")
+    capsys.readouterr()
+    run("--project-actions", "--status")
+    hint = capsys.readouterr().out.split("Or run ", 1)[1].removesuffix(
+        " from the project root to open a new Architect chat.\n"
+    )
+
+    # Replace only the fixture link. Never run a real Desktop launcher.
+    launcher = home / "bin/codex-architect"
+    launcher.unlink()
+    launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$0" "$CODEX_HOME"\n')
+    launcher.chmod(0o700)
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "different-home"))
+    output = subprocess.check_output(["sh", "-c", hint], cwd=checkout, text=True)
+    assert output.splitlines() == [str(launcher), str(home)]
 
 
 def test_non_git_ownership_uses_actual_target_and_preserves_local_changes(
