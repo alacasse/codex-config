@@ -50,13 +50,12 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(f"---\nname: {name}\n---\n{name}\n")
     # The isolated installer trusts a synthetic generator commit for offline tests.
-    outputs = {
-        "architect.config.toml": 'model_instructions_file = "prompts/architect.md"\n',
-        "prompts/architect.md": "fixture prompt",
-        "bin/codex-architect": "#!/bin/sh\necho fixture\n",
-        "skills/architect/SKILL.md": "fixture skill",
-    }
-    outputs.update({k.replace("architect", "teacher"): v for k, v in outputs.items()})
+    outputs = {}
+    for role in ("architect", "teacher", "researcher"):
+        outputs[f"{role}.config.toml"] = f'model_instructions_file = "prompts/{role}.md"\n'
+        outputs[f"prompts/{role}.md"] = "fixture prompt"
+        outputs[f"bin/codex-{role}"] = "#!/bin/sh\necho fixture\n"
+        outputs[f"skills/{role}/SKILL.md"] = "fixture skill"
     generator = upstream / "skills/agent-role-setup/scripts/install.py"
     generator.parent.mkdir(parents=True)
     generator.write_text(
@@ -206,30 +205,35 @@ def test_installed_owner_command_recognizes_the_global_instructions() -> None:
         assert f"feature: global-instructions {version}" in inspected.stdout
 
 
-def test_architecture_profile_installs_executable_command_and_reports_ownership(
-    tmp_path: Path, isolated_distribution: Distribution,
+@pytest.mark.parametrize(("role", "name"), [
+    ("architect", "architecture-profile"),
+    ("teacher", "teacher-profile"),
+    ("researcher", "researcher-profile"),
+])
+def test_role_installs_executable_command_and_reports_ownership(
+    tmp_path: Path, isolated_distribution: Distribution, role: str, name: str,
 ) -> None:
     codex_home = tmp_path / "codex-home"
     dist = isolated_distribution
-    installed = dist.run(codex_home, "--feature", "architecture-profile")
+    installed = dist.run(codex_home, "--feature", name)
     assert installed.returncode == 0, installed.stderr
 
-    command = codex_home / "bin/codex-architect"
+    command = codex_home / f"bin/codex-{role}"
     assert command.is_symlink()
     revision = dist.manifest["skill_distribution"]["revision"]
     bundle = dist.repo_root / ".skill-sources" / f"architect-{revision}"
-    assert command.resolve() == bundle / "bin/codex-architect"
+    assert command.resolve() == bundle / f"bin/codex-{role}"
     assert subprocess.check_output([command], text=True).strip() == "fixture"
     assert os.access(command, os.X_OK)
     state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
-    feature = dist.manifest["features"]["architecture-profile"]
-    assert set(state["features"]) == {"agent-role-tools", "architecture-profile"}
-    assert state["features"]["architecture-profile"]["version"] == feature["version"]
-    assert state["features"]["architecture-profile"]["links"] == feature["links"]
+    feature = dist.manifest["features"][name]
+    assert set(state["features"]) == {"agent-role-tools", name}
+    assert state["features"][name]["version"] == feature["version"]
+    assert state["features"][name]["links"] == feature["links"]
 
     status = dist.run(codex_home, "--status")
     assert status.returncode == 0, status.stderr
-    assert f'architecture-profile {feature["version"]}' in status.stdout
+    assert f'{name} {feature["version"]}' in status.stdout
     assert "stale-" not in status.stdout
     inspected = subprocess.run(
         [
@@ -240,7 +244,7 @@ def test_architecture_profile_installs_executable_command_and_reports_ownership(
     )
     assert inspected.returncode == 0, inspected.stderr
     assert "owner: https://github.com/alacasse/skills.git" in inspected.stdout
-    assert f'feature: architecture-profile {feature["version"]}' in inspected.stdout
+    assert f'feature: {name} {feature["version"]}' in inspected.stdout
 
 
 def test_custom_agents_install_preserves_personal_config_and_disabled_hooks(
@@ -853,7 +857,7 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
         assert all(path.is_symlink() and not path.exists() for path in paths)
     args = ("--feature", name)
     assert "retarget" in dist.run(home, *args, "--dry-run").stdout
-    assert "1.2.1 (manifest: 1.4.0)" in dist.run(home, "--status").stdout
+    assert "1.2.1 (manifest: 1.5.0)" in dist.run(home, "--status").stdout
     assert state.read_bytes() == before
 
     skill = home / "skills/architect"
@@ -876,7 +880,8 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
     # A retired feature can be pruned without deleting a user's replacement.
     manifest = dist.repo_root / "codex-features.json"
     raw = json.loads(manifest.read_text())
-    del raw["features"]["agent-role-tools"], raw["features"]["teacher-profile"]
+    for role in ("agent-role-tools", "teacher-profile", "researcher-profile"):
+        del raw["features"][role]
     del raw["project_action"], raw["features"][name], raw["skill_distribution"]["architect"]
     manifest.write_text(json.dumps(raw))
     skill.unlink()
@@ -918,38 +923,39 @@ def test_architect_cache_is_verified_offline_before_reuse(
     assert not new.exists()
 
 
+@pytest.mark.parametrize("role", ["teacher", "researcher"])
 def test_role_release_partial_upgrade_and_missing_launch(
-    tmp_path: Path, isolated_distribution: Distribution,
+    tmp_path: Path, isolated_distribution: Distribution, role: str,
 ) -> None:
     dist = isolated_distribution
     home = tmp_path / "home"
-    both = "architecture-profile,teacher-profile"
-    assert dist.run(home, "--feature", both).returncode == 0
+    profiles = "architecture-profile,teacher-profile,researcher-profile"
+    assert dist.run(home, "--feature", profiles).returncode == 0
     assert dist.run(home, "--feature", "agent-role-tools").returncode == 0
     path = home / STATE_RELATIVE
     state = json.loads(path.read_text())
-    teacher = state["features"]["teacher-profile"]
-    teacher["links"][0]["source"] = "previous/teacher.config.toml"
-    target = home / "teacher.config.toml"
+    consumer = state["features"][f"{role}-profile"]
+    consumer["links"][0]["source"] = f"previous/{role}.config.toml"
+    target = home / f"{role}.config.toml"
     target.unlink()
-    target.symlink_to(dist.repo_root / teacher["links"][0]["source"])
+    target.symlink_to(dist.repo_root / consumer["links"][0]["source"])
     path.write_text(json.dumps(state))
     for args in (["--dry-run"], []):
         blocked = dist.run(home, "--feature", "architecture-profile", *args)
-        assert blocked.returncode == 1 and "include --feature teacher-profile" in blocked.stderr
+        assert blocked.returncode == 1 and f"include --feature {role}-profile" in blocked.stderr
         assert json.loads(path.read_text()) == state
-    assert dist.run(home, "--feature", both).returncode == 0
+    assert dist.run(home, "--feature", profiles).returncode == 0
     launch = home / "skills/agent-role-launch"
     launch.unlink()
     assert "missing or conflicting: skills/agent-role-launch" in dist.run(home, "--status").stdout
-    assert dist.run(home, "--feature", both).returncode == 0
+    assert dist.run(home, "--feature", profiles).returncode == 0
     (launch / "SKILL.md").unlink()
     for args in (["--dry-run"], []):
-        failed = dist.run(home, "--feature", both, *args)
+        failed = dist.run(home, "--feature", profiles, *args)
         assert failed.returncode == 1 and "incomplete" in failed.stderr
 
 
-@pytest.mark.parametrize("skill", ["teacher", "agent-role-setup", "agent-role-launch"])
+@pytest.mark.parametrize("skill", ["teacher", "researcher", "agent-role-setup", "agent-role-launch"])
 def test_personal_role_discovery_conflict(
     tmp_path: Path, isolated_distribution: Distribution, monkeypatch: pytest.MonkeyPatch, skill: str,
 ) -> None:
@@ -958,7 +964,8 @@ def test_personal_role_discovery_conflict(
     personal = tmp_path / ".agents/skills" / skill
     personal.mkdir(parents=True)
     (personal / "SKILL.md").write_text("personal")
-    blocked = isolated_distribution.run(home, "--feature", "teacher-profile")
+    profile = "researcher-profile" if skill == "researcher" else "teacher-profile"
+    blocked = isolated_distribution.run(home, "--feature", profile)
     assert blocked.returncode == 1 and "duplicate skill" in blocked.stderr
     assert not home.exists()
     assert (personal / "SKILL.md").read_text() == "personal"
@@ -998,7 +1005,7 @@ def test_interrupted_role_switch_restores_shortcuts_before_tools(
         removed.append(path)
 
     def interrupt(*_):
-        assert not during_retarget and (home / "skills/teacher").is_symlink()
+        assert not during_retarget and (home / "skills/researcher").is_symlink()
         removed.clear()
         raise KeyboardInterrupt
 
@@ -1009,11 +1016,12 @@ def test_interrupted_role_switch_restores_shortcuts_before_tools(
             with pytest.raises(KeyboardInterrupt):
                 installer.install_features(
                     dist.repo_root, home, dist.repo_root / "codex-features.json", dist.manifest,
-                    ["agent-role-tools", "architecture-profile", "teacher-profile"],
+                    ["agent-role-tools", "architecture-profile", "teacher-profile", "researcher-profile"],
                     dry_run=False, force=False,
                 )
             assert state.read_bytes() == before
             assert {p: p.readlink() for p in home.rglob("*") if p.is_symlink()} == originals
             if not during_retarget:
-                assert removed[:1] == [home / "skills/teacher"]
+                assert removed[0] == home / "skills/researcher"
+                assert home / "skills/teacher" in removed[:-2]
                 assert removed[-2:] == [home / "skills/agent-role-launch", home / "skills/agent-role-setup"]

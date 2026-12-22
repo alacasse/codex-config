@@ -17,25 +17,22 @@ from pathlib import Path
 FEATURE = "architecture-profile"
 REPOSITORY = "https://github.com/alacasse/skills.git"
 # A manifest can select this reviewed generator, never authorize new code.
-REVISION = "1864a8cdfff4fb5f3db3d755cd9accc4629c8b3f"
-LAUNCHER = "bin/codex-architect"
-TARGETS = (
-    "architect.config.toml",
-    "prompts/architect.md",
-    LAUNCHER,
-    "skills/architect",
-)
+REVISION = "d9f645a09ebea356f99067c0a031697d55edf324"
 SHARED = "agent-role-tools"
 TEACHER = "teacher-profile"
+RESEARCHER = "researcher-profile"
+ROLES = {FEATURE: "architect", TEACHER: "teacher", RESEARCHER: "researcher"}
 FEATURES: dict[str, tuple[str, ...]] = {
     SHARED: ("skills/agent-role-setup", "skills/agent-role-launch"),
-    FEATURE: TARGETS,
-    TEACHER: (
-        "teacher.config.toml",
-        "prompts/teacher.md",
-        "bin/codex-teacher",
-        "skills/teacher",
-    ),
+    **{
+        feature: (
+            f"{role}.config.toml",
+            f"prompts/{role}.md",
+            f"bin/codex-{role}",
+            f"skills/{role}",
+        )
+        for feature, role in ROLES.items()
+    },
 }
 SHA256 = json.loads(Path(__file__).with_name("role_bundle_hashes.json").read_text())
 
@@ -105,7 +102,7 @@ def build(work: Path, local_repo: Path | None, revision: str) -> Path:
     run("git", "init", "--quiet", "--template=")
     run("git", "fetch", "--no-tags", "--depth=1", source, revision)
     run("git", "checkout", "--quiet", "--detach", revision)
-    for role in ("architect", "teacher"):
+    for role in ROLES.values():
         run(
             sys.executable,
             "-E",

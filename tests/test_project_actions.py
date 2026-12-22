@@ -31,7 +31,8 @@ def projects(tmp_path, monkeypatch):
     # These tests exercise project links independently of the Skills build.
     manifest = json.loads((REPO / "codex-features.json").read_text())
     del manifest["skill_distribution"]["architect"]
-    del manifest["features"]["agent-role-tools"], manifest["features"]["teacher-profile"]
+    for name in ("agent-role-tools", "teacher-profile", "researcher-profile"):
+        del manifest["features"][name]
     del manifest["features"]["architecture-profile"]["requires"]
     manifest["features"]["architecture-profile"]["links"] = [
         {"source": manifest["project_action"]["source"], "target": "bin/codex-architect"}
@@ -130,6 +131,31 @@ def test_non_git_ownership_uses_actual_target_and_preserves_local_changes(
     run("--project-actions", "--prune")
     assert first.read_text() == "user edit"
     assert second.resolve() == SOURCE
+
+
+def test_bulk_sync_preserves_documented_local_role_actions(projects, tmp_path):
+    home, roots, run = projects
+    root = tmp_path / "project"
+    make_repo(root)
+    roots[root] = {"project"}
+    target = root / TARGET
+    target.parent.mkdir(parents=True)
+    example = (REPO / "README.md").read_text().split("### Linux Desktop action", 1)[1]
+    actions_toml = example.split("```toml\n", 1)[1].split("```", 1)[0]
+    content = 'version = 1\nname = "Local"\n[setup]\nscript = "make setup"\n' + actions_toml
+    entries = tomllib.loads(content)["actions"]
+    assert [entry["name"] for entry in entries] == ["Architect", "Teacher", "Researcher"]
+    assert entries[0] == tomllib.loads(SOURCE.read_text())["actions"][0]
+    for entry in entries[1:]:
+        title = entry["name"]
+        assert entry["command"] == (
+            'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-'
+            f'{title.lower()}" --title={title}'
+        )
+    target.write_text(content)
+    run("--project-actions")
+    assert target.read_text() == content
+    assert not actions.inventory(home)
 
 
 def test_existing_environments_ambiguous_and_redirected_roots_are_skipped(

@@ -51,19 +51,25 @@
       ]
     },
     "agent-role-tools": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Shared role setup and launch skills from Skills."
     },
     "architecture-profile": {
-      "version": "1.4.0",
+      "version": "1.5.0",
       "requires": ["agent-role-tools"],
       "description": "Architect CLI profile, Desktop launcher and launch skill from Skills."
     },
     "teacher-profile": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "requires": ["agent-role-tools"],
       "default_enabled": false,
       "description": "Teacher CLI profile, Desktop launcher and launch skill from Skills."
+    },
+    "researcher-profile": {
+      "version": "1.0.0",
+      "requires": ["agent-role-tools"],
+      "default_enabled": false,
+      "description": "Researcher CLI profile, Desktop launcher and launch skill from Skills."
     },
     "agent-notifications": {
       "version": "1.0.1",

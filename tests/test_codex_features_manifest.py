@@ -37,6 +37,7 @@ def test_manifest_is_complete_and_local_sources_exist() -> None:
         "agent-notifications",
         "architecture-profile",
         "teacher-profile",
+        "researcher-profile",
         "agent-role-tools",
         *data["skill_distribution"]["skills"],
     }
@@ -97,9 +98,10 @@ def test_default_and_all_feature_selection() -> None:
     assert "agent-notifications" not in defaults
     assert "architecture-profile" in defaults
     assert "teacher-profile" not in defaults
+    assert "researcher-profile" not in defaults
     assert expand_feature_dependencies(
-        ["teacher-profile", "architecture-profile"], data["features"]
-    ) == ["agent-role-tools", "teacher-profile", "architecture-profile"]
+        ["teacher-profile", "researcher-profile", "architecture-profile"], data["features"]
+    ) == ["agent-role-tools", "teacher-profile", "researcher-profile", "architecture-profile"]
     assert set(all_features) == set(data["features"])
 
 
@@ -113,19 +115,24 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
     ]
 
 
-def test_architecture_profile_links_share_one_independent_pin() -> None:
+@pytest.mark.parametrize(("role", "name", "version"), [
+    ("architect", "architecture-profile", "1.5.0"),
+    ("teacher", "teacher-profile", "1.0.1"),
+    ("researcher", "researcher-profile", "1.0.0"),
+])
+def test_role_links_share_one_independent_pin(role: str, name: str, version: str) -> None:
     data = manifest()
     distribution = data["skill_distribution"]
     assert distribution["revision"] != architect_bundle.REVISION
     assert distribution["skills"] == ["dead-surface-audit", "port-by-contract", "test-quality-review"]
     assert distribution["architect"] is True
     revision = architect_bundle.REVISION
-    feature = data["features"]["architecture-profile"]
-    assert feature["version"] == "1.4.0"
+    feature = data["features"][name]
+    assert feature["version"] == version
     assert feature["owner"] == distribution["repository"]
     assert feature["links"] == [
         {"source": f".skill-sources/architect-{revision}/{path}", "target": path}
-        for path in ("architect.config.toml", "prompts/architect.md", "bin/codex-architect", "skills/architect")
+        for path in (f"{role}.config.toml", f"prompts/{role}.md", f"bin/codex-{role}", f"skills/{role}")
     ]
 
 

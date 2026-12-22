@@ -60,7 +60,7 @@ The repository root `AGENTS.md` contains development instructions for this
 repository. The separate `global/AGENTS.md` is installed as the Codex-home
 `AGENTS.md`, so repository paths and policies do not leak into other projects.
 
-## Architect and Teacher profiles
+## Architect, Teacher and Researcher profiles
 
 The default install also makes the optional `architect` configuration profile
 available. Installing it does not activate it or change the ordinary Codex
@@ -96,18 +96,29 @@ it. If tools are unavailable, it provides a handoff or the last verified status.
 
 ### Install or upgrade roles
 
-Teacher is opt-in. Start a teaching session with `codex --profile teacher`.
-Use the same persistent checkout for upgrades. With both roles installed,
-preview and upgrade them together.
+Teacher and Researcher are opt-in. For a fresh home, install either role
+with `./install.sh --feature teacher-profile` or
+`./install.sh --feature researcher-profile`. Start a CLI session with
+`codex --profile teacher` or `codex --profile researcher`.
+
+Researcher investigates a question and synthesizes the evidence. Its prompt
+asks it to work read-only by default. The profile allows workspace writes
+for authorized research documents. Architect can use a separate Researcher
+conversation for deeper investigation with your permission.
+
+For upgrades, use the same persistent checkout. Select every installed role
+and any role you want to add. For example, to add Researcher alongside
+Architect and Teacher without installing other features, run:
 
 ```bash
 ./install.sh --status
-./install.sh --feature architecture-profile,teacher-profile --dry-run
-./install.sh --feature architecture-profile,teacher-profile
+roles=architecture-profile,teacher-profile,researcher-profile
+./install.sh --feature "$roles" --dry-run
+./install.sh --feature "$roles"
 ./install.sh --status
 ```
 
-Both features require `agent-role-tools`, installed once before their
+All three features require `agent-role-tools`, installed once before their
 shortcuts. It links `skills/agent-role-setup` and `skills/agent-role-launch`.
 Each role links `<role>.config.toml`, `prompts/<role>.md`, `bin/codex-<role>`
 and `skills/<role>` under `$CODEX_HOME` (default `~/.codex`). A partial
@@ -115,10 +126,11 @@ upgrade stops if the omitted role would use a different release. Inspect
 each reported consumer. A cold dry run plans links without fetching files.
 The actual install verifies the complete bundle before switching links.
 
-[Skills](https://github.com/alacasse/skills) owns both roles, the generator
+[Skills](https://github.com/alacasse/skills) owns the three roles, the generator
 and the launch procedure. The existing `skill_distribution.architect` switch
 selects the reviewed release. A clean Git fetch from GitHub (or the same
-commit via `--architect-repo /path/to/skills`) supplies all four skills.
+commit via `--architect-repo /path/to/skills`) supplies the three shortcuts
+and both shared skills.
 Keep `.skill-sources/architect-<commit>/` and previous bundles in place.
 Use `python3 -EsB` when running the installed setup script to avoid bytecode
 in the verified cache. Custom roles remain separately managed.
@@ -187,12 +199,24 @@ name = "Teacher"
 icon = "tool"
 platform = "linux"
 command = 'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-teacher" --title=Teacher'
+
+[[actions]]
+name = "Researcher"
+icon = "tool"
+platform = "linux"
+command = 'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-researcher" --title=Researcher'
 ```
 
-Press **Ctrl+Shift+P** in a local conversation and look for **Run: Teacher**
-or **Run: Architect**. Each opens a new empty conversation. The current chat
-keeps its role. Installing the home features does not add project actions.
-The existing bulk action remains Architect-only.
+Press **Ctrl+Shift+P** in a local conversation and choose **Run: Researcher**,
+**Run: Teacher** or **Run: Architect**. Each opens a new empty conversation.
+The current chat keeps its role. Installing the home features does not add
+project actions. Bulk distribution remains Architect-only. In a project
+using the shared symlink, you can open Researcher from the project root
+without editing the shared environment.
+
+```sh
+python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-researcher" --title=Researcher
+```
 
 Keep existing actions and setup scripts. A new environment also needs a
 top-level `name` and a `[setup]` section with `script = ""` before the actions.

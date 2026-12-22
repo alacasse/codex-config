@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 - Distribute Researcher on request
+
+Architect can now request a dedicated investigation, but the prior Skills
+release had no Researcher role. Add opt-in researcher-profile 1.0.0 alongside
+architecture-profile 1.5.0 and teacher-profile 1.0.1. They use the same
+verified release of agent-role-tools 1.1.0. Projects can keep all three
+actions locally. The shared Architect environment and standalone skills pin
+are unchanged.
+
 ## 2026-12-22 - Avoid repeat approval for project instructions
 
 Informal filenames could trigger a second approval request. Global instructions
