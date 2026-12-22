@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-22 - Install a single reviewed release for roles
+
+Architect and personal Teacher shortcuts had different rules for first
+messages. Architecture-profile 1.4.0 and opt-in teacher-profile 1.0.0 now
+require agent-role-tools 1.0.0. One verified Skills revision supplies both
+profiles, launchers, shortcuts, setup and launch instructions. Explicit
+tasks use the shared procedure. Empty launches still open empty chats.
+Partial upgrades reject incompatible installed consumers. The installer
+attempts to undo interrupted link switches before state publication.
+Project actions and the independent standalone skill pin are unchanged.
+
 ## 2026-12-21 - Remove the local Architect implementation
 
 Desktop project discovery still imported the old launcher. It now uses a

@@ -134,7 +134,7 @@ def parse_args() -> Arguments:
     )
     parser.add_argument(
         "--architect-repo", type=Path,
-        help="Fetch the pinned Architect generator from this local Git repository.",
+        help="Fetch the pinned role generator from this local Git repository.",
     )
     parser.add_argument(
         "--repo-root",
@@ -265,20 +265,19 @@ def expand_skill_distribution(data: dict[str, object]) -> None:
         raise InstallError("skill_distribution contains duplicate skill names")
     features = cast(dict[str, FeatureRecord], data["features"])
     if "architect" in distribution:
-        feature = features.get(architect_bundle.FEATURE)
-        if (
-            repository != architect_bundle.REPOSITORY
-            or distribution["architect"] is not True
-            or not isinstance(feature, dict)
-            or "links" in feature
-        ):
+        if repository != architect_bundle.REPOSITORY or distribution["architect"] is not True:
             raise InstallError("invalid or unreviewed Architect distribution")
         base = architect_bundle.location(architect_bundle.REVISION)
-        feature["owner"] = repository
-        feature["links"] = [
-            {"source": str(base / target), "target": target}
-            for target in architect_bundle.TARGETS
-        ]
+        for name, targets in architect_bundle.FEATURES.items():
+            feature = features.get(name)
+            expected = [] if name == architect_bundle.SHARED else [architect_bundle.SHARED]
+            if (not isinstance(feature, dict) or "links" in feature
+                    or feature.get("requires", []) != expected):
+                raise InstallError(f"invalid role feature or dependencies: {name}")
+            feature["owner"] = repository
+            feature["links"] = [
+                {"source": str(base / target), "target": target} for target in targets
+            ]
     for name in names:
         generated: FeatureRecord = {
             "version": revision,
@@ -299,7 +298,7 @@ def distributed_names(manifest: Manifest) -> list[str]:
     if not distribution:
         return []
     if "architect" in distribution:
-        return [*distribution["skills"], architect_bundle.FEATURE]
+        return [*distribution["skills"], *architect_bundle.FEATURES]
     return distribution["skills"]
 
 
@@ -481,10 +480,17 @@ def print_status(codex_home: Path, manifest: Manifest) -> None:
         elif manifest_version != installed_version:
             suffix = f" (manifest: {manifest_version})"
         elif (
-            name == architect_bundle.FEATURE and manifest_feature
+            name in architect_bundle.FEATURES and manifest_feature
             and details.get("links") != manifest_feature.get("links")
         ):
-            suffix = " (Architect sources changed)"
+            suffix = " (role sources changed)"
+        if name in architect_bundle.FEATURES and manifest_feature:
+            for link in manifest_feature.get("links", []):
+                target = Path(link["target"])
+                source = previous_source_for_link(state, name, target)
+                if (not source or not source.exists()
+                        or not target_matches(codex_home / target, source)):
+                    suffix += f" [missing or conflicting: {target}]"
         print(f"{name} {installed_version}{suffix}")
 
     stale, unresolved = stale_managed_links(codex_home, manifest, state)
@@ -896,6 +902,35 @@ def apply_planned_link(link: PlannedLink) -> None:
     link.target.symlink_to(link.source)
 
 
+def check_role_consumers(
+    home: Path, manifest: Manifest, state: InstallState, names: list[str],
+) -> None:
+    """Never switch shared tools underneath another installed role release."""
+    installed = state.get("features", {})
+    for name, targets in architect_bundle.FEATURES.items():
+        if name in names:
+            for relative in targets:
+                path = Path(relative)
+                if path.parts[0] != "skills":
+                    continue
+                duplicate = Path.home() / ".agents" / path
+                if (duplicate.absolute() != (home / path).absolute()
+                        and (duplicate.exists() or duplicate.is_symlink())):
+                    raise InstallError(f"move duplicate skill outside discovery first: {duplicate}")
+            continue
+        if name not in installed and not any((home / path).is_symlink() for path in targets):
+            continue
+        print(f"installed consumer: {name}")
+        links = manifest["features"][name].get("links", [])
+        if installed.get(name, {}).get("links") == links and all(
+            (source := previous_source_for_link(state, name, Path(link["target"])))
+            and source.exists() and target_matches(home / link["target"], source)
+            for link in links
+        ):
+            continue
+        raise InstallError(f"mixed or incomplete role release: include --feature {name}")
+
+
 def install_features(
     repo_root: Path,
     codex_home: Path,
@@ -916,14 +951,22 @@ def install_features(
         )
     if not dry_run:
         ensure_skill_sources(repo_root, manifest, names)
-        distribution = manifest.get("skill_distribution")
-        if distribution and distribution.get("architect") and architect_bundle.FEATURE in names:
-            try:
+    distribution = manifest.get("skill_distribution")
+    if distribution and distribution.get("architect") and architect_bundle.SHARED in names:
+        if (previous_features.keys() - set(names) and previous_state.get("repo_root")
+                and previous_state.get("repo_root") != str(repo_root)):
+            raise InstallError("use the existing installer checkout for a partial role upgrade")
+        check_role_consumers(codex_home, manifest, previous_state, names)
+        bundle = repo_root / architect_bundle.location(architect_bundle.REVISION)
+        try:
+            if not dry_run:
                 architect_bundle.ensure(repo_root, architect_repo)
-            except subprocess.CalledProcessError as exc:
-                raise InstallError(f"cannot build Architect: {exc.stderr.strip()}") from exc
-            except (OSError, ValueError) as exc:
-                raise InstallError(f"cannot prepare Architect: {exc}") from exc
+            elif bundle.exists() or bundle.is_symlink():
+                architect_bundle.verify(bundle)
+        except subprocess.CalledProcessError as exc:
+            raise InstallError(f"cannot build role bundle: {exc.stderr.strip()}") from exc
+        except (OSError, ValueError) as exc:
+            raise InstallError(f"cannot prepare role bundle: {exc}") from exc
     installed_features: dict[str, InstalledFeatureRecord] = {}
     feature_messages: dict[str, str] = {}
     prepared_links: dict[str, list[tuple[Path, Path, Path | None]]] = {}
@@ -993,10 +1036,6 @@ def install_features(
         print("dry-run: installed feature state was not written")
         return
 
-    for name in names:
-        for link in installation_plan[name]:
-            apply_planned_link(link)
-
     state: InstallState = {
         "schema_version": 1,
         "installed_at": dt.datetime.now(dt.timezone.utc)
@@ -1010,7 +1049,27 @@ def install_features(
             **installed_features,
         },
     }
-    write_state(codex_home, state)
+    # Reverse dependency order on an interrupted switch. Leave concurrent edits alone.
+    switched: list[tuple[PlannedLink, Path | None]] = []
+    try:
+        for name in names:
+            for link in installation_plan[name]:
+                if link.action != "ok":
+                    switched.append((link, symlink_target(link.target)))
+                    apply_planned_link(link)
+        write_state(codex_home, state)
+    except (OSError, KeyboardInterrupt):
+        if load_state(codex_home) != state:
+            for link, prior in reversed(switched):
+                if symlink_target(link.target) == link.source:
+                    link.target.unlink()
+                if link.target.is_symlink() or link.target.exists():
+                    continue
+                if prior is not None:
+                    link.target.symlink_to(prior)
+                elif link.backup and link.backup.exists():
+                    shutil.move(str(link.backup), str(link.target))
+        raise
     print(f"state   {state_path(codex_home)}")
 
 
@@ -1077,7 +1136,7 @@ def main() -> int:
             force=args.force,
             architect_repo=args.architect_repo,
         )
-    except InstallError as exc:
+    except (InstallError, OSError) as exc:
         print(f"install error: {exc}", file=sys.stderr)
         return 1
     return 0

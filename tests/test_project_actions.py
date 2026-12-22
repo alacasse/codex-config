@@ -31,6 +31,8 @@ def projects(tmp_path, monkeypatch):
     # These tests exercise project links independently of the Skills build.
     manifest = json.loads((REPO / "codex-features.json").read_text())
     del manifest["skill_distribution"]["architect"]
+    del manifest["features"]["agent-role-tools"], manifest["features"]["teacher-profile"]
+    del manifest["features"]["architecture-profile"]["requires"]
     manifest["features"]["architecture-profile"]["links"] = [
         {"source": manifest["project_action"]["source"], "target": "bin/codex-architect"}
     ]

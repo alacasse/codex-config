@@ -136,20 +136,24 @@ def build_owned_links(
                 record = state.get("features", {}).get(feature_name, {})
                 version = record.get("version", "")
                 if recorded is not None and recorded != source:
-                    if feature_name == architect_bundle.FEATURE:
+                    role_features = architect_bundle.FEATURES
+                    if feature_name in role_features:
                         legacy = {
                             "architect.config.toml": "profiles/architect.config.toml",
                             "prompts/architect.md": "profiles/prompts/architect.md",
                             "bin/codex-architect": "scripts/codex_architect.py",
                         }
                         cache = repo_root / ".skill-sources"
-                        if link["target"] in legacy and recorded == repo_root / legacy[link["target"]]:
+                        if (feature_name == architect_bundle.FEATURE
+                                and link["target"] in legacy
+                                and recorded == repo_root / legacy[link["target"]]):
                             previous_source = recorded
                             previous_owner = "codex-config"
                         elif cache in recorded.parents:
                             folder = recorded.relative_to(cache).parts[0]
                             if (
                                 re.fullmatch(r"architect-[a-f0-9]{40}", folder)
+                                and link["target"] in role_features[feature_name]
                                 and recorded == cache / folder / link["target"]
                             ):
                                 previous_source = recorded
@@ -227,6 +231,8 @@ def inspect_path(path: Path, links: list[dict[str, Any]], repo_root: Path) -> di
                 guidance = "Inspect the target before editing. Its installed owner is unknown."
             elif upstream:
                 guidance = f"Edit the skill in the upstream repository {content_owner} and update the distribution pin in codex-config."
+                if link["feature"] in architect_bundle.FEATURES:
+                    guidance += " Generated role artifacts must be regenerated through the reviewed bundle; do not edit installed files."
             else:
                 guidance = f"Edit the repository source in {repo_root}."
             return {

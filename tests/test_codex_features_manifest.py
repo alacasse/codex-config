@@ -36,6 +36,8 @@ def test_manifest_is_complete_and_local_sources_exist() -> None:
         "custom-agents",
         "agent-notifications",
         "architecture-profile",
+        "teacher-profile",
+        "agent-role-tools",
         *data["skill_distribution"]["skills"],
     }
 
@@ -94,6 +96,10 @@ def test_default_and_all_feature_selection() -> None:
 
     assert "agent-notifications" not in defaults
     assert "architecture-profile" in defaults
+    assert "teacher-profile" not in defaults
+    assert expand_feature_dependencies(
+        ["teacher-profile", "architecture-profile"], data["features"]
+    ) == ["agent-role-tools", "teacher-profile", "architecture-profile"]
     assert set(all_features) == set(data["features"])
 
 
@@ -115,7 +121,7 @@ def test_architecture_profile_links_share_one_independent_pin() -> None:
     assert distribution["architect"] is True
     revision = architect_bundle.REVISION
     feature = data["features"]["architecture-profile"]
-    assert feature["version"] == "1.3.0"
+    assert feature["version"] == "1.4.0"
     assert feature["owner"] == distribution["repository"]
     assert feature["links"] == [
         {"source": f".skill-sources/architect-{revision}/{path}", "target": path}

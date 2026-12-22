@@ -60,7 +60,7 @@ The repository root `AGENTS.md` contains development instructions for this
 repository. The separate `global/AGENTS.md` is installed as the Codex-home
 `AGENTS.md`, so repository paths and policies do not leak into other projects.
 
-## Architecture profile
+## Architect and Teacher profiles
 
 The default install also makes the optional `architect` configuration profile
 available. Installing it does not activate it or change the ordinary Codex
@@ -72,7 +72,7 @@ a higher-precedence setting overrides them.
 
 ```bash
 ./install.sh --feature architecture-profile --dry-run
-./install.sh --feature architecture-profile --architect-repo /path/to/skills
+./install.sh --feature architecture-profile
 ```
 
 From the project you want to design, start a new CLI session:
@@ -94,36 +94,71 @@ You can explicitly request execution here or skip follow-up. If a tool needs
 additional permission to create a chat or send a message, Architect asks for
 it. If tools are unavailable, it provides a handoff or the last verified status.
 
-The [Skills repository](https://github.com/alacasse/skills) owns the role and
-launcher. The manifest selects them with `skill_distribution.architect`.
-Until the reviewed commit is published, pass `--architect-repo /path/to/skills`
-on the first install, including default and `--all` installs. This option
-fetches the exact Git commit from a local repository and ignores uncommitted
-changes. Without it, a cache miss uses the upstream HTTPS repository.
+### Install or upgrade roles
 
-The installer runs the builtin Architect generator in a fresh checkout with
-temporary homes and no action registration. It verifies and retains one bundle
-at `.skill-sources/architect-<commit>/`. Keep it in place. The four links under
-`$CODEX_HOME` (default `~/.codex`) are `architect.config.toml`,
-`prompts/architect.md`, `bin/codex-architect` and `skills/architect`. The CLI
-profile resolves its relative prompt there. Both **Run: Architect** and
-`$architect` use the same launcher. Preserve and move any separate
-`~/.agents/skills/architect` snapshot outside skill discovery during migration.
-The installer leaves it alone.
+Teacher is opt-in. Start a teaching session with `codex --profile teacher`.
+Use the same persistent checkout for upgrades. With both roles installed,
+preview and upgrade them together.
 
-When upgrading from the old local profile, save any local edits before updating
-the checkout. Rerun `./install.sh --feature architecture-profile` with the same
-checkout and Codex home. The installer can retarget recorded links even after
-their old sources disappear. Project action status and pruning work without
-the bundle.
+```bash
+./install.sh --status
+./install.sh --feature architecture-profile,teacher-profile --dry-run
+./install.sh --feature architecture-profile,teacher-profile
+./install.sh --status
+```
 
-To update Architect, review the new Skills commit and generate the four files
-with `skills/agent-role-setup/scripts/install.py --scope user --builtin architect
---no-action --skills-dir "$CODEX_HOME/skills" --apply` using Python in a clean
-checkout with temporary `HOME` and `CODEX_HOME`. Update `REVISION` and the four
-`sha256sum` values in [architect_bundle.py](scripts/architect_bundle.py) together.
-Test the install in an isolated home. The manifest and the other skills' pin
-stay unchanged when refreshing just this commit.
+Both features require `agent-role-tools`, installed once before their
+shortcuts. It links `skills/agent-role-setup` and `skills/agent-role-launch`.
+Each role links `<role>.config.toml`, `prompts/<role>.md`, `bin/codex-<role>`
+and `skills/<role>` under `$CODEX_HOME` (default `~/.codex`). A partial
+upgrade stops if the omitted role would use a different release. Inspect
+each reported consumer. A cold dry run plans links without fetching files.
+The actual install verifies the complete bundle before switching links.
+
+[Skills](https://github.com/alacasse/skills) owns both roles, the generator
+and the launch procedure. The existing `skill_distribution.architect` switch
+selects the reviewed release. A clean Git fetch from GitHub (or the same
+commit via `--architect-repo /path/to/skills`) supplies all four skills.
+Keep `.skill-sources/architect-<commit>/` and previous bundles in place.
+Use `python3 -EsB` when running the installed setup script to avoid bytecode
+in the verified cache. Custom roles remain separately managed.
+
+**Migrating personal files and rolling back**
+
+1. Inspect every destination with `"$CODEX_HOME/bin/codex-owner"`. Check
+   both user skill roots and project discovery for duplicates. Save link
+   destinations, personal files, installer state (`codex-config/installed-features.json`),
+   project actions and any affected environments outside skill discovery.
+   Preserve symlinks with `cp -a`. Stop on unexpected changes.
+2. For an explicitly approved Teacher migration only, compare the personal
+   profile, prompt, launcher and `~/.agents/skills/teacher` to the saved
+   snapshot. Move these four originals outside discovery before the dry run.
+   The new shortcut delegates explicit tasks to `agent-role-launch`.
+   Empty launches stay empty. Do not use force or global pruning.
+3. Run the commands above. Check the resolved links, hashes, CLI profiles
+   and skill discovery in a fresh client. Verify project menus separately.
+4. Link updates are sequential. On an I/O error or Ctrl+C before state
+   publication the installer attempts to restore prior links in reverse order.
+   After a hard interruption or to roll back, compare each link to both
+   inventories. Stop on foreign files. Remove only links to the new release,
+   restoring old shortcuts before withdrawing shared skills. Restore the
+   personal files and exact saved state. Verify destinations and `--status`
+   again. A prior version may now be listed as upgradeable.
+
+**Review a future release**
+
+Review the published generator and dependencies first. This command executes
+the specified commit in a temporary checkout and prints a unified diff.
+It does not change the approved release.
+
+```bash
+python3 scripts/architect_bundle.py --revision "$sha" --approve-generator "$sha"
+```
+
+Review the diff, update `REVISION` in [architect_bundle.py](scripts/architect_bundle.py),
+[the inventory](scripts/role_bundle_hashes.json), the release test and affected
+feature versions together. Leave the independent standalone skills pin alone.
+Rehearse installation, migration and rollback with temporary homes.
 
 ### Linux Desktop action
 
@@ -135,7 +170,10 @@ command in the integrated terminal or the action:
 "${CODEX_HOME:-$HOME/.codex}/bin/codex-architect"
 ```
 
-The equivalent action in `.codex/environments/environment.toml` is:
+For a selected project, use the following actions in its local environment.
+Add only missing entries for installed roles. Leave shared symlinks alone.
+When a root belongs to multiple projects, select the intended project explicitly
+and append its verified `--project-id` to the command.
 
 ```toml
 [[actions]]
@@ -143,11 +181,22 @@ name = "Architect"
 icon = "tool"
 platform = "linux"
 command = '"${CODEX_HOME:-$HOME/.codex}/bin/codex-architect"'
+
+[[actions]]
+name = "Teacher"
+icon = "tool"
+platform = "linux"
+command = 'python3 -I "${CODEX_HOME:-$HOME/.codex}/bin/codex-teacher" --title=Teacher'
 ```
+
+Press **Ctrl+Shift+P** in a local conversation and look for **Run: Teacher**
+or **Run: Architect**. Each opens a new empty conversation. The current chat
+keeps its role. Installing the home features does not add project actions.
+The existing bulk action remains Architect-only.
 
 Keep existing actions and setup scripts. A new environment also needs a
 top-level `name` and a `[setup]` section with `script = ""` before the actions.
-Run from a directory registered as a root of exactly one Desktop project.
+Run from a registered Desktop project root.
 The launcher matches the current directory, including symlink resolution.
 It never guesses a project from its name or switches to a parent checkout.
 

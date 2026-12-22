@@ -296,3 +296,65 @@ def test_recorded_previous_revision_remains_owned_until_refresh() -> None:
         assert result["owner"] is None
         assert result["installed_owner"] is None
         assert "Edit the skill" not in result["edit_guidance"]
+
+
+def test_previous_role_bundle_and_legacy_links_remain_owned() -> None:
+    from scripts import architect_bundle, codex_owner
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        old_root = new_root = root / "repo"
+        codex_home = root / "home"
+        features = architect_bundle.FEATURES
+        for name, targets in features.items():
+            for relative in targets:
+                prior = old_root / architect_bundle.location("a" * 40) / relative
+                current = new_root / architect_bundle.location("b" * 40) / relative
+                prior.parent.mkdir(parents=True, exist_ok=True)
+                # Both directories and regular files are manifest link targets.
+                if relative.startswith("skills/"):
+                    prior.mkdir(exist_ok=True)
+                else:
+                    prior.write_text("prior artifact\n")
+                target = codex_home / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.symlink_to(prior)
+                manifest = {"features": {name: {
+                    "version": "b" * 40,
+                    "owner": architect_bundle.REPOSITORY,
+                    "links": [{"source": str(current.relative_to(new_root)), "target": relative}],
+                }}}
+                state_path = codex_home / "codex-config" / "installed-features.json"
+                state_path.parent.mkdir(exist_ok=True)
+                state_path.write_text(json.dumps({
+                    "repo_root": str(new_root), "features": {name: {
+                        "version": "a" * 40,
+                        "links": [{"source": str(prior.relative_to(old_root)), "target": relative}],
+                    }},
+                }))
+                result = codex_owner.inspect_path(target, codex_owner.build_owned_links(
+                    new_root, codex_home, manifest), new_root)
+                assert result["status"] == "linked_previous_revision"
+                assert result["owner"] == architect_bundle.REPOSITORY
+                assert "regenerated through the reviewed bundle" in result["edit_guidance"]
+                target.unlink()
+
+        relative = "bin/codex-architect"
+        prior = old_root / "scripts/codex_architect.py"
+        prior.parent.mkdir(parents=True, exist_ok=True)
+        prior.write_text("legacy launcher\n")
+        target = codex_home / relative
+        target.symlink_to(prior)
+        state_path.write_text(json.dumps({"repo_root": str(old_root), "features": {
+            "architecture-profile": {"version": "1.0.0", "links": [{
+                "source": "scripts/codex_architect.py", "target": relative,
+            }]},
+        }}))
+        manifest = {"features": {"architecture-profile": {
+            "version": "b" * 40, "owner": architect_bundle.REPOSITORY,
+            "links": [{"source": str(architect_bundle.location("b" * 40) / relative), "target": relative}],
+        }}}
+        result = codex_owner.inspect_path(target, codex_owner.build_owned_links(
+            new_root, codex_home, manifest), new_root)
+        assert result["status"] == "linked_previous_revision"
+        assert result["owner"] == "codex-config"

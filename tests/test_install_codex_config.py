@@ -56,18 +56,26 @@ def isolated_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Di
         "bin/codex-architect": "#!/bin/sh\necho fixture\n",
         "skills/architect/SKILL.md": "fixture skill",
     }
+    outputs.update({k.replace("architect", "teacher"): v for k, v in outputs.items()})
     generator = upstream / "skills/agent-role-setup/scripts/install.py"
     generator.parent.mkdir(parents=True)
     generator.write_text(
         "import os, sys\nfrom pathlib import Path\n"
         "base = Path(os.environ['CODEX_HOME'])\n"
-        "assert base.parent == Path.home() and not base.exists()\n"
-        "assert sys.argv[1:] == ['--scope','user','--builtin','architect','--no-action',"
+        "assert base.parent == Path.home()\n"
+        "assert sys.argv[1:] == ['--scope','user','--builtin',sys.argv[4],'--no-action',"
         "'--skills-dir',str(base / 'skills'),'--apply']\n"
         f"for name, content in {outputs!r}.items():\n"
+        "    if sys.argv[4] not in name: continue\n"
         "    (base / name).parent.mkdir(parents=True, exist_ok=True)\n"
         "    (base / name).write_text(content)\n"
     )
+    for name in ("agent-role-setup", "agent-role-launch"):
+        skill = upstream / "skills" / name
+        skill.mkdir(exist_ok=True)
+        (skill / "SKILL.md").write_text(name)
+        outputs[f"skills/{name}/SKILL.md"] = name
+    outputs["skills/agent-role-setup/scripts/install.py"] = generator.read_text()
     subprocess.run(["git", "init", "-q", str(upstream)], check=True)
     subprocess.run(["git", "-C", str(upstream), "add", "."], check=True)
     subprocess.run([
@@ -215,7 +223,7 @@ def test_architecture_profile_installs_executable_command_and_reports_ownership(
     assert os.access(command, os.X_OK)
     state = json.loads((codex_home / STATE_RELATIVE).read_text(encoding="utf-8"))
     feature = dist.manifest["features"]["architecture-profile"]
-    assert set(state["features"]) == {"architecture-profile"}
+    assert set(state["features"]) == {"agent-role-tools", "architecture-profile"}
     assert state["features"]["architecture-profile"]["version"] == feature["version"]
     assert state["features"]["architecture-profile"]["links"] == feature["links"]
 
@@ -845,7 +853,7 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
         assert all(path.is_symlink() and not path.exists() for path in paths)
     args = ("--feature", name)
     assert "retarget" in dist.run(home, *args, "--dry-run").stdout
-    assert "1.2.1 (manifest: 1.3.0)" in dist.run(home, "--status").stdout
+    assert "1.2.1 (manifest: 1.4.0)" in dist.run(home, "--status").stdout
     assert state.read_bytes() == before
 
     skill = home / "skills/architect"
@@ -868,6 +876,7 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
     # A retired feature can be pruned without deleting a user's replacement.
     manifest = dist.repo_root / "codex-features.json"
     raw = json.loads(manifest.read_text())
+    del raw["features"]["agent-role-tools"], raw["features"]["teacher-profile"]
     del raw["project_action"], raw["features"][name], raw["skill_distribution"]["architect"]
     manifest.write_text(json.dumps(raw))
     skill.unlink()
@@ -907,3 +916,104 @@ def test_architect_cache_is_verified_offline_before_reuse(
     failed = dist.run(new, *args)
     assert failed.returncode == 1 and "Architect bundle" in failed.stderr
     assert not new.exists()
+
+
+def test_role_release_partial_upgrade_and_missing_launch(
+    tmp_path: Path, isolated_distribution: Distribution,
+) -> None:
+    dist = isolated_distribution
+    home = tmp_path / "home"
+    both = "architecture-profile,teacher-profile"
+    assert dist.run(home, "--feature", both).returncode == 0
+    assert dist.run(home, "--feature", "agent-role-tools").returncode == 0
+    path = home / STATE_RELATIVE
+    state = json.loads(path.read_text())
+    teacher = state["features"]["teacher-profile"]
+    teacher["links"][0]["source"] = "previous/teacher.config.toml"
+    target = home / "teacher.config.toml"
+    target.unlink()
+    target.symlink_to(dist.repo_root / teacher["links"][0]["source"])
+    path.write_text(json.dumps(state))
+    for args in (["--dry-run"], []):
+        blocked = dist.run(home, "--feature", "architecture-profile", *args)
+        assert blocked.returncode == 1 and "include --feature teacher-profile" in blocked.stderr
+        assert json.loads(path.read_text()) == state
+    assert dist.run(home, "--feature", both).returncode == 0
+    launch = home / "skills/agent-role-launch"
+    launch.unlink()
+    assert "missing or conflicting: skills/agent-role-launch" in dist.run(home, "--status").stdout
+    assert dist.run(home, "--feature", both).returncode == 0
+    (launch / "SKILL.md").unlink()
+    for args in (["--dry-run"], []):
+        failed = dist.run(home, "--feature", both, *args)
+        assert failed.returncode == 1 and "incomplete" in failed.stderr
+
+
+@pytest.mark.parametrize("skill", ["teacher", "agent-role-setup", "agent-role-launch"])
+def test_personal_role_discovery_conflict(
+    tmp_path: Path, isolated_distribution: Distribution, monkeypatch: pytest.MonkeyPatch, skill: str,
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    home = tmp_path / ".codex"
+    personal = tmp_path / ".agents/skills" / skill
+    personal.mkdir(parents=True)
+    (personal / "SKILL.md").write_text("personal")
+    blocked = isolated_distribution.run(home, "--feature", "teacher-profile")
+    assert blocked.returncode == 1 and "duplicate skill" in blocked.stderr
+    assert not home.exists()
+    assert (personal / "SKILL.md").read_text() == "personal"
+
+
+@pytest.mark.parametrize("during_retarget", [True, False])
+def test_interrupted_role_switch_restores_shortcuts_before_tools(
+    tmp_path: Path, isolated_distribution: Distribution, monkeypatch: pytest.MonkeyPatch,
+    during_retarget: bool,
+) -> None:
+    from scripts import architect_bundle, install_codex_config as installer
+
+    dist = isolated_distribution
+    home = tmp_path / "home"
+    assert dist.run(home, "--feature", "architecture-profile").returncode == 0
+    state = home / STATE_RELATIVE
+    old = json.loads(state.read_text())
+    revision = dist.manifest["skill_distribution"]["revision"]
+    for feature in old["features"].values():
+        for link in feature["links"]:
+            link["source"] = link["source"].replace(revision, "a" * 40)
+            target = home / link["target"]
+            target.unlink()
+            target.symlink_to(dist.repo_root / link["source"])
+    state.write_text(json.dumps(old))
+    before = state.read_bytes()
+    originals = {p: p.readlink() for p in home.rglob("*") if p.is_symlink()}
+    monkeypatch.setattr(architect_bundle, "REVISION", revision)
+    monkeypatch.setattr(architect_bundle, "ensure", lambda *_: None)  # verified by dist.run
+    removed = []
+    unlink = Path.unlink
+
+    def observe(path):
+        unlink(path)
+        if during_retarget and path == home / "skills/architect":
+            raise KeyboardInterrupt
+        removed.append(path)
+
+    def interrupt(*_):
+        assert not during_retarget and (home / "skills/teacher").is_symlink()
+        removed.clear()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(installer, "write_state", interrupt)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", observe)
+        for _ in range(2):
+            with pytest.raises(KeyboardInterrupt):
+                installer.install_features(
+                    dist.repo_root, home, dist.repo_root / "codex-features.json", dist.manifest,
+                    ["agent-role-tools", "architecture-profile", "teacher-profile"],
+                    dry_run=False, force=False,
+                )
+            assert state.read_bytes() == before
+            assert {p: p.readlink() for p in home.rglob("*") if p.is_symlink()} == originals
+            if not during_retarget:
+                assert removed[:1] == [home / "skills/teacher"]
+                assert removed[-2:] == [home / "skills/agent-role-launch", home / "skills/agent-role-setup"]
