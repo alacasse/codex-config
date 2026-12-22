@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill_distribution": {
     "repository": "https://github.com/alacasse/skills.git",
-    "revision": "a48554d8dc711b6957935325a611e247bc0cfada",
+    "revision": "0326a26ba1ca96e2be9c28fd29c1f6b2454bd17f",
     "architect": true,
     "skills": [
       "dead-surface-audit",

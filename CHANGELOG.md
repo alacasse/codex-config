@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-22 - Update the three standalone Skills
+
+Fresh installations lacked the latest review guidance. Pin Skills
+`0326a26` for deletion evidence, explicit port-by-contract invocation and
+redundant-test checks. The five role profiles keep their independent release.
+
 ## 2026-12-22 - Launch Architect from the selected Codex home
 
 The project action hint could launch another installation when the shell
