@@ -36,6 +36,14 @@ Informal filenames could trigger a second approval request. Global instructions
 instructions as part of requested private repository setup. Public repositories
 and those with unknown visibility still require explicit file-specific approval.
 
+## 2026-12-22 - Prototype isolated review locally
+
+Desktop reviewers can inherit developer write access. Add an opt-in
+[1B launcher](docs/plans/agent-model-routing.md#1b-local-prototype-2026-12-22)
+that starts a separate read-only root, validates the two review roles as
+requested and returns JSON or an explicit blocker. No installation or
+change to the normal review workflow.
+
 ## 2026-12-22 - Update subagent model routing
 
 The investigator inherited the worker defaults, so raising worker effort

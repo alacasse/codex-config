@@ -11,7 +11,7 @@ both reviews found no defects.
 
 Fresh Architect verification and comparative quality and elapsed-time
 measurements remain open. [1B](#separate-requirement-enforce-read-only-review)
-remains a separate experiment. Ordinary
+has an opt-in [local prototype](#1b-local-prototype-2026-12-22). Ordinary
 Desktop review still inherits the developer's permissions. Automatic upgrades remain separate work.
 
 Keep development quality and speed ahead of
@@ -134,6 +134,115 @@ denied write. Reject that result. Verify the effective policy on every turn.
   or app connectors appeared in the reported tool lists. Native tools were
   still available. These are total times for one small fixture, not measured
   overhead relative to ordinary review.
+
+### 1B local prototype (2026-12-22)
+
+**Status: experimental, explicitly invoked only.** The subsequent authorization
+covers a repository-local launcher and tests. Ordinary Desktop review, global
+instructions, installed roles, the installer and the 1A settings are unchanged.
+Keep this out of the default workflow pending a deployment decision.
+
+From the development session, run the following on a trusted, stationary Git
+root. Add `--imports` for changes to local imports, entry points, path handling,
+aliases or fallbacks. The caller chooses that scope.
+
+```sh
+python3 -I /home/alacasse/projects/codex-config/experiments/isolated_review.py --imports /absolute/repo
+```
+
+The caller needs permission to start the Desktop CLI with network access to
+the model and create its own nested sandbox. On this host a normal sandboxed
+shell failed the sandbox control. Request the host launch through the normal
+approval mechanism. The review root itself must still run with read-only,
+restricted network and never. If launching is unavailable, report a blocker.
+Never substitute ordinary writable delegation.
+
+- Read stdout as one JSON object. Exit 0 means `clean`, 1 means `findings`,
+  2 means `blocked` (see `error`). Treat missing output or any unexpected exit
+  as blocked. Inspect `reviews` by role for evidence and findings with path,
+  line, severity and description. The coordinator's summary is not the verdict.
+  Successful runs also return the root ID, validated settings, timings and basis.
+  Duplicate keys, unexpected fields and noninteger numbers in child reports block
+  the run. A finding from either role produces exit 1.
+- The basis covers HEAD, binary staged and unstaged Git patches and the names,
+  modes and contents of nonignored untracked regular files. The launcher
+  compares the caller and isolated Git views (including global exclusions)
+  before opening untracked files and compares fingerprints before and after.
+  The live checkout check misses edits that revert, ignored files and nested
+  worktrees.
+  Use a small checkout without unrelated changes, custom filters, submodules or
+  secrets. Inspect the evidence before relying on coverage of any particular file.
+- The launcher pins the tested Linux Desktop binary version. A private temporary
+  home holds role copies, the probe marker, the pinned test-quality-review
+  instructions and temporary CLI state. It requires file-based ChatGPT auth.
+  A mode-0600 file contains the current access and ID tokens and account
+  metadata. The launcher leaves out the refresh secret and API keys. If the
+  CLI needs a renewal, the review may fail. Do not retry with a copy of the
+  complete [credential file](https://developers.openai.com/codex/auth/).
+  The installed skill must resolve into a local Skills Git checkout containing
+  the manifest revision. Only its SKILL.md blob is read from that revision.
+  Git replacements and lazy fetching are disabled for that read. The home is
+  removed on normal exit or handled failure. A hard kill can leave sensitive files under `/tmp/review-1b-*`.
+  Use a trusted machine. Read-only allows host reads. This is not a confidentiality
+  boundary. The launcher and local Git commands run outside the reviewer sandbox.
+- User config, rules, plugins, apps, hooks, browser, computer use, image generation,
+  memories, permission requests and web search are disabled or excluded.
+  Root-level project Codex config and agent overrides and /etc/codex are
+  unsupported. Local AGENTS.md remains available. An independent
+  `codex sandbox` probe requires EROFS using the only accepted profile.
+- After execution each thread must have one complete turn, the expected role
+  instructions for children, separate V2 spawns, matching permissions, requested
+  priority tier, model and effort, allowlisted trace events and tools, and a
+  valid child report. Each child must successfully run the prescribed Git inspection
+  and return nonempty output. A tool inventory alone cannot pass. This proves
+  access to the change, not exhaustive reading. MCP events and unexpected tool
+  calls in any thread, extra roles or a missing review block the result.
+  These checks detect drift after the fact. They cannot undo side effects
+  from a compromised CLI. Native sandboxed shell and patch tools remain available.
+  Fast is a request. Local traces are private and disposable.
+
+**Evidence on 0.179.0-alpha.5.1.** In a disposable Git checkout both named
+reviewers quoted the local instruction token LOCAL-7Q4, described the staged
+`cap(value: int) -> int` signature and located the unstaged fallback at
+`demo/loader.py:3–4`. Package import capped 2000 at 10. Loading by path used
+the untracked `limits.py` and returned 1000. The general-only run on a separate
+comment change returned clean. Both general and import reviews used Astra 6.3
+at High and Medium respectively. All three turns matched the restricted
+read-only profile, never and priority. Replaying that profile denied opening
+both the changed file and a worker marker for writing (EROFS). A development
+worker wrote markers before and after review.
+
+A temporary stdio MCP server recorded initialization and calls separately.
+With its config loaded, never alone allowed initialization. Explicitly
+preapproving the harmless mark tool in that temporary config produced both
+markers. In the isolated trial the same configuration was injected into the
+temporary home before exec. Neither marker appeared, all three inventories
+excluded the tool and the agents reported no match. An early run blocked on
+unexpected native goal tools. The launcher now disables them. Offline tests
+cover missing roles, permission and routing drift, malformed reports, unexpected
+tools and a changing diff. Run `pytest -q tests/test_isolated_review.py` without
+model calls.
+
+The first comparison took 30.47 s through the launcher (30.38 s inside exec)
+versus 30.74 s for direct execution under the same read-only parent configuration.
+After requiring the Git inspection call, the corresponding times were 43.65 s
+(43.55 s inside exec) and 33.19 s. Local work outside exec took 0.09–0.10 s.
+A repeat blocked on an unexpected tool call. A subsequent trial with the
+pinned skill and event checks took 35.19 s (35.09 s inside exec). Model time
+varied, and failed runs and retries matter. These trials cannot estimate the
+cost relative to an already running Desktop parent.
+
+The final witness trial without the refresh secret returned both findings in
+34.91 s (34.80 s inside exec). Independent reviews used a disposable checkout
+matching the full working diff, including pre-existing changes. The last 1B
+follow-up found no remaining runtime blocker. Its test-isolation finding was
+addressed by simulating both the presence and absence of system configuration
+and checking the specific reason for malformed-report failures.
+
+**Before deployment:** repeat on representative projects, decide how to
+handle local Codex config and temporary auth, and revalidate the permission,
+tool and trace contracts on any Desktop upgrade. No automatic invocation or
+configuration changes are authorized by this experiment.
 
 ## Speed limits
 
