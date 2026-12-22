@@ -161,8 +161,11 @@ def sync(
                 exclude_key(git) if git and (need_exclude or git.managed) else None
             )
             record = Record(str(source), version, exclusion)
+            detail = "+ Git exclude" if need_exclude else ""
+            if git is None:
+                detail = "(no Git repository detected, Run may be hidden)"
             if linked and prior == record and not need_exclude:
-                report("ok", root)
+                report("ok", root, detail)
                 continue
             if not (dry_run or status):
                 added = False
@@ -194,7 +197,7 @@ def sync(
                 if not status
                 else ("drift" if linked else "missing")
             )
-            report(label, root, "+ Git exclude" if need_exclude else "")
+            report(label, root, detail)
         except (OSError, ValueError) as error:
             report("error", root, str(error))
     print(
@@ -202,4 +205,13 @@ def sync(
         len(roots),
         " ".join(f"{k}={v}" for k, v in sorted(counts.items())),
     )
+    if not dry_run and not prune and any(counts[k] for k in ("ok", "link", "update")):
+        print(
+            "Menu visibility is unverified. In an existing local chat, use Ctrl+Shift+P "
+            "and search for Run: Architect.\n"
+            "If missing, wait a few seconds, switch to another project and return "
+            "to the chat.\n"
+            'Or run "${CODEX_HOME:-$HOME/.codex}/bin/codex-architect" '
+            "from the project root to open a new Architect chat."
+        )
     return int(bool(counts["error"]))

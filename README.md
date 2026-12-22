@@ -311,9 +311,20 @@ The separate `project_action` entry in the manifest declares the shared
 environment, its version and the required home feature. Project discovery uses
 the embedded app-server's paginated `project/list` and starts no conversation.
 
-In an existing local project chat, use **Ctrl+Shift+P** and choose
-**Run: Architect**. This action is scoped to the current project. If Desktop
-does not show it, check the selected environment and the status output.
+In an existing local Codex chat, press **Ctrl+Shift+P**, type `architect`
+and choose **Run: Architect** to open a new chat. The installer checks the
+files on disk. Only Desktop can confirm that the command appears.
+
+If the command is missing after installation, wait a few seconds, switch
+to a chat in another project, then return to the original chat and search
+again. This restored the command on Linux Desktop 26.1212.42035. An open
+chat can keep an earlier list of environments until the view reloads.
+
+If the action is still missing, check the selected local environment and
+the status output. With Git-based diffs enabled, Desktop can omit the
+action when it detects no repository. You can launch Architect directly
+from the exact Desktop project root, including outside Git, with the
+[terminal command above](#linux-desktop-action).
 
 - Each eligible root gets a symlink at `.codex/environments/environment.toml`.
   Edit [the shared environment](profiles/architect.environment.toml) in this

@@ -93,6 +93,13 @@ created with the older format. Set `features.skill_catalog_deltas=true` only
 for the launcher's `thread/start` RPC, unless the effective configuration
 explicitly disables it. Keep the strict profile and ordinary chats unchanged.
 
+## 2026-12-18 - Explain missing Architect commands after installation
+
+A valid project link could leave an open chat without a Run command. Project
+action installation and status now explain how to refresh the chat and launch
+Architect directly. They flag folders outside Git where Desktop may omit the
+command.
+
 ## 2026-12-12 - Make engineering tradeoffs explicit in Architect
 
 The Architect prompt left guidance on code quality, security and resilience

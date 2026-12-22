@@ -102,6 +102,32 @@ def test_managed_link_reconciles_without_touching_home_features(
     assert installer.state_path(home).read_bytes() == baseline
 
 
+def test_action_output_distinguishes_disk_setup_from_menu_visibility(
+    projects, tmp_path, capsys
+):
+    _, roots, run = projects
+    checkout = tmp_path / "checkout"
+    make_repo(checkout)
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    roots.update({checkout: {"p1"}, folder: {"p2"}})
+    run("--project-actions", "--dry-run")
+    run("--project-actions", "--status")
+    assert "Run: Architect" not in capsys.readouterr().out
+
+    for options in ((), ("--status",)):
+        run("--project-actions", *options)
+        output = capsys.readouterr().out
+        assert output.count("Run: Architect") == 1
+        assert "switch" in output and "return" in output
+        assert "codex-architect" in output
+        warnings = [line for line in output.splitlines() if "no Git repository" in line]
+        assert len(warnings) == 1 and str(folder) in warnings[0]
+
+    run("--project-actions", "--prune")
+    assert "Run: Architect" not in capsys.readouterr().out
+
+
 def test_non_git_ownership_uses_actual_target_and_preserves_local_changes(
     projects, tmp_path
 ):
