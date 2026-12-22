@@ -12,7 +12,7 @@ The repository configures Codex; it does not implement a task-execution runtime.
 - a project-neutral documentation-root selector with a repository-local
   override;
 - ownership inspection for repository-managed Codex paths;
-- read-only investigation, general review, and import-topology review agents;
+- read-only investigation and review agents, plus a professional writing and editing agent;
 - an independently selectable architecture collaboration profile;
 - distribution of selected skills from a pinned upstream Git revision;
 - completion-notification resources with the active `Stop` hook disabled;
@@ -443,25 +443,32 @@ for links recorded by an older manifest.
 
 ## Subagent model routing
 
-Ordinary subagents use the native defaults in the user's `config.toml`:
+Architect and normal chats keep the personal parent settings
+(`gpt-6.3-astra`, high effort, Fast). Native `worker`, `default`, `explorer`
+and other unpinned subagents share these defaults in the user's `config.toml`:
 
 ```toml
 [agents]
-default_subagent_model = "gpt-6.1-sol"
-default_subagent_reasoning_effort = "low"
+default_subagent_model = "gpt-6.3-astra"
+default_subagent_reasoning_effort = "medium"
 ```
 
-Merge only these two keys into an existing `[agents]` table, preserving its
-other settings. Do not add a second table or replace the personal config.
-Back up the file before editing it. These central defaults cover native agents
-and `codebase_investigator`; an explicit spawn model or effort can override
-them. Full-history forks can instead inherit the principal's model and effort,
-including when a custom role is selected. Use `fork_turns="none"` with a
-self-contained brief to apply the intended central defaults or role selections.
-On desktop CLI `0.162.0-alpha.2`, separate-context probes selected Sol 6.1 / low
-for `codebase_investigator` and Astra / medium for `reviewer`; full-history
-invocations in the same session had inherited Astra / high.
-The installer deliberately does not own or rewrite `config.toml`.
+Back up the personal file privately and merge only these two keys into the
+existing `[agents]` table. The installer leaves `config.toml` alone. Keep the
+built-in worker so it retains its native instructions.
+
+Each custom role pins its own model and reasoning effort:
+
+| Role | Model | Effort | Fast request |
+| --- | --- | --- | --- |
+| `reviewer` | `gpt-6.3-astra` | high | explicit |
+| `import_topology_reviewer` | `gpt-6.3-astra` | medium | explicit |
+| `codebase_investigator` | `gpt-6.2-sol` | medium | inherited |
+| `writer` | `gpt-6.2-sol` | medium | inherited |
+
+Use `fork_turns="none"` with a self-contained brief and no model or effort
+override. Full-history forks can inherit the parent's model and effort even
+when a custom role is selected.
 
 Register the custom role layers in that same personal config, using the
 canonical absolute checkout path reported by `codex-owner`:
@@ -475,6 +482,9 @@ config_file = "/absolute/checkout/agents/reviewer.toml"
 
 [agents.import_topology_reviewer]
 config_file = "/absolute/checkout/agents/import_topology_reviewer.toml"
+
+[agents.writer]
+config_file = "/absolute/checkout/agents/writer.toml"
 ```
 
 Replace `/absolute/checkout` with the resolved repository directory. This is
@@ -482,23 +492,20 @@ needed by the desktop CLI `0.159.0-alpha.12.1`: discovery finds the installed
 role symlinks, but applying a role from a symlink fails with `Symbolic link loop`.
 The native `config_file` declarations refer directly to the regular source
 files, preserving the installer's managed symlinks without relaxing filesystem
-security. Recheck these three paths if the checkout is moved. Keep role
+security. Recheck these paths if the checkout is moved. Keep role
 instructions in their source files instead of copying them into personal config.
 
-The ordinary agents inherit the parent's service tier. In the approved personal
-setup the principal already uses `service_tier = "priority"`, which requests
-Fast. Leave its model, effort and tier unchanged. Codex has no documented
-`agents.default_subagent_service_tier`; do not invent that key. If the parent's
-tier is changed later, revisit this inherited choice explicitly.
+The parent requests Fast with `service_tier = "priority"`. Native agents,
+the investigator and the writer inherit that preference. Both reviewers
+keep `service_tier = "fast"`. Leave the parent tier unchanged and omit
+`agents.default_subagent_service_tier`.
 
-Use `reviewer` for general diff review and `import_topology_reviewer` for its
-existing specialist lens. Both explicitly select `gpt-6-astra`, `medium`, and
-`service_tier = "fast"`. These are the only model exceptions. Native standalone
-agent files have no documented shared review-profile inheritance, so changing
-the review selection requires updating those two files together. All three
-custom agents enforce `sandbox_mode = "read-only"` and
-`approval_policy = "never"`; blocked checks are reported rather than escalating
-or applying fixes. Native workers retain their parent's permissions.
+The investigator and both reviewers declare `sandbox_mode = "read-only"` and
+`approval_policy = "never"`. They should report findings and blocked checks
+without writing or escalating. On Desktop CLI `0.179.0-alpha.5.1`, observed
+turns inherited workspace write access and on-request approvals despite those
+declarations. Check effective permissions before relying on isolation.
+Native workers retain their parent's permissions.
 
 Install or upgrade the role files through the existing path:
 
@@ -513,8 +520,7 @@ session selections. This policy governs named subagents, not `/review` or
 `codex review`; it does not set `review_model` or change the separate approval
 reviewer configured by `approvals_reviewer`.
 
-The installed desktop CLI `0.159.0-alpha.12.1` recognizes these native settings. Confirm
-the selected models are available to the signed-in account before adopting the
+Confirm the selected models are available to the signed-in account before adopting the
 policy elsewhere; do not silently substitute an unavailable model. Fast is a
 requested tier (`fast` normalizes to `priority`), not proof of the tier served
 by the backend or a latency guarantee. See the official

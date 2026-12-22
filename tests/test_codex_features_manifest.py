@@ -169,33 +169,24 @@ def test_dependency_expansion_is_ordered_and_fails_closed() -> None:
         )
 
 
-def test_surviving_agent_configs_parse_and_are_read_only() -> None:
-    agent_paths = sorted((REPO_ROOT / "agents").glob("*.toml"))
-    assert {path.name for path in agent_paths} == {
-        "codebase_investigator.toml",
-        "import_topology_reviewer.toml",
-        "reviewer.toml",
+def test_custom_agent_configs_parse_and_preserve_role_settings() -> None:
+    expected = {
+        "codebase_investigator": ("gpt-6.2-sol", "medium", None),
+        "import_topology_reviewer": ("gpt-6.3-astra", "medium", "fast"),
+        "reviewer": ("gpt-6.3-astra", "high", "fast"),
+        "writer": ("gpt-6.2-sol", "medium", None),
     }
+    agent_paths = list((REPO_ROOT / "agents").glob("*.toml"))
+    assert {path.stem for path in agent_paths} == set(expected)
     for path in agent_paths:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         assert data["name"] == path.stem
-        assert data["sandbox_mode"] == "read-only"
-        assert data["approval_policy"] == "never"
-
-
-def test_custom_agents_use_native_defaults_and_explicit_review_exceptions() -> None:
-    investigator = tomllib.loads(
-        (REPO_ROOT / "agents/codebase_investigator.toml").read_text(encoding="utf-8")
-    )
-    assert "model" not in investigator
-    assert "model_reasoning_effort" not in investigator
-    for name in ("reviewer", "import_topology_reviewer"):
-        reviewer = tomllib.loads(
-            (REPO_ROOT / "agents" / f"{name}.toml").read_text(encoding="utf-8")
-        )
-        assert reviewer["model"] == "gpt-6-astra"
-        assert reviewer["model_reasoning_effort"] == "medium"
-        assert reviewer["service_tier"] == "fast"
+        assert (
+            data["model"], data["model_reasoning_effort"], data.get("service_tier")
+        ) == expected[path.stem]
+        if path.stem != "writer":
+            assert data["sandbox_mode"] == "read-only"
+            assert data["approval_policy"] == "never"
 
 
 def test_external_skills_expand_to_pinned_default_features() -> None:

@@ -36,6 +36,17 @@ Informal filenames could trigger a second approval request. Global instructions
 instructions as part of requested private repository setup. Public repositories
 and those with unknown visibility still require explicit file-specific approval.
 
+## 2026-12-22 - Update subagent model routing
+
+The investigator inherited the worker defaults, so raising worker effort
+and changing its model would also move investigation off Sol. Pin investigation
+and writing to Sol 6.2 Medium. Use Astra 6.3 High for general review and
+Astra 6.3 Medium for import review. The personal defaults for native workers
+and other unpinned agents move to Astra 6.3 Medium outside the installer.
+Architect and normal chats keep Astra 6.3 High. All roles still request Fast
+explicitly or through the parent. Permission declarations are unchanged.
+Observed review and investigation turns could inherit parent write access.
+
 ## 2026-12-22 - Install a single reviewed release for roles
 
 Architect and personal Teacher shortcuts had different rules for first
@@ -114,6 +125,11 @@ skeletons, and scoped prototypes. Keep normal Codex behavior and personal
 configuration unchanged; production implementation requires explicit intent.
 Use the existing installer and ownership tooling rather than a new runtime.
 Desktop profile selection was unverified when the CLI profile was added.
+
+## 2026-12-08 - Add a professional writing agent
+
+The custom agent bundle now includes `writer` for drafting and editing in the
+requested language while preserving the author’s voice and factual claims.
 
 ## 2026-11-30 - Install selected upstream skills with codex-config
 

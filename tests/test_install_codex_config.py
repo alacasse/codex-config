@@ -287,7 +287,7 @@ def test_custom_agents_install_preserves_personal_config_and_disabled_hooks(
         assert config.read_bytes() == before_config
         assert not config.is_symlink()
         assert hooks.read_bytes() == before_hooks
-        for name in ("codebase_investigator", "import_topology_reviewer", "reviewer"):
+        for name in ("codebase_investigator", "import_topology_reviewer", "reviewer", "writer"):
             target = codex_home / "agents" / f"{name}.toml"
             assert target.is_symlink()
             assert target.resolve() == isolated_distribution.repo_root / "agents" / f"{name}.toml"

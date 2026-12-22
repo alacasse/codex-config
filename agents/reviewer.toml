@@ -1,8 +1,7 @@
 name = "reviewer"
 description = "Read-only review of a bounded diff for concrete bugs and regressions."
-# Review is an explicit exception to the ordinary subagent defaults.
-model = "gpt-6-astra"
-model_reasoning_effort = "medium"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 service_tier = "fast"
 sandbox_mode = "read-only"
 approval_policy = "never"

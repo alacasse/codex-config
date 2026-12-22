@@ -32,8 +32,8 @@
       ]
     },
     "custom-agents": {
-      "version": "2.3.0",
-      "description": "Focused read-only investigation and review agents.",
+      "version": "2.4.0",
+      "description": "Focused investigation, review, and professional writing agents.",
       "requires": ["test-quality-review"],
       "links": [
         {
@@ -47,6 +47,10 @@
         {
           "source": "agents/reviewer.toml",
           "target": "agents/reviewer.toml"
+        },
+        {
+          "source": "agents/writer.toml",
+          "target": "agents/writer.toml"
         }
       ]
     },
