@@ -17,7 +17,7 @@ from pathlib import Path
 FEATURE = "architecture-profile"
 REPOSITORY = "https://github.com/alacasse/skills.git"
 # A manifest can select this reviewed generator, never authorize new code.
-REVISION = "1414cd11aba52acb901b95c3469aed93b6ad7de9"
+REVISION = "f5acba28966a0d7bec727b0e8682b241315b6061"
 SHARED = "agent-role-tools"
 TEACHER = "teacher-profile"
 RESEARCHER = "researcher-profile"

@@ -8,7 +8,7 @@ from scripts import architect_bundle as bundle
 
 
 def test_complete_release_inventory():
-    assert bundle.REVISION == "1414cd11aba52acb901b95c3469aed93b6ad7de9"
+    assert bundle.REVISION == "f5acba28966a0d7bec727b0e8682b241315b6061"
     assert set(bundle.FEATURES) == {
         bundle.FEATURE,
         bundle.TEACHER,

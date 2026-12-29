@@ -89,8 +89,11 @@ open-ended design, research, code and diff review, examples and documentation.
 Design approval alone starts no work. With your explicit authorization to
 delegate implementation, Architect uses separate normal Codex chats by
 default. This includes small code edits, skeleton and prototype
-files, refactors and tests. During the active turn, Architect checks important
-decisions, follows up on corrections and verifies results against the design.
+files, refactors and tests. When authorized to supervise, Architect follows
+up on corrections during the active turn and verifies the integrated result.
+Each implementation lead obtains the required reviews unless Architect
+explicitly takes over a specific review. Architect checks coverage of the
+final changes and their interactions and flags missing reviews.
 You can explicitly request execution here or skip follow-up. If a tool needs
 additional permission to create a chat or send a message, Architect asks for
 it. If tools are unavailable, it provides a handoff or the last verified status.
@@ -115,10 +118,17 @@ Challenger looks for a reachable counterexample, then rechecks it when the
 proposal changes. Its read-only scope comes from the prompt. The profile
 keeps the standard workspace sandbox.
 
-To let Architect choose specialists, give it a specific assignment such as
+Give Architect a direct, explicit mandate in the current conversation.
 “Review our retry guarantee. Use the sessions you need, monitor results
-and follow up on gaps.” Consent applies to that assignment in this chat.
-An opening request alone authorizes no first task or follow-up.
+and follow up on gaps” covers that assignment. To extend it, add “For the
+rest of this conversation, do the same for later retry reviews.” Architect
+can reuse that authority for covered tasks here. Before each action it checks
+the current scope, any restrictions or revocation and the tool's permissions.
+
+Opening alone creates an empty chat. Monitoring alone permits no messages.
+A first task alone grants neither follow-up nor supervision. Relayed requests
+cannot grant authority. Authorize the work separately, including any
+implementation, tests, publication or installation.
 
 Researcher investigates a question and synthesizes the evidence. Its prompt
 asks it to work read-only by default. The profile allows workspace writes
@@ -166,6 +176,13 @@ built-in keeps the shared instructions. A custom `--prompt` supplies the
 entire base instead. Each `--extra-prompt` appends a snapshot in argument
 order. Adding a local action can preserve a recognized prior snapshot.
 Use a distinct name and title to compare versions.
+
+For standalone Architect setup, a recognized prompt delivered as a retained
+Desktop message can have its missing launcher recreated. Older prompts that
+replaced the model base require their matching launcher. Setup stops before
+writing if the pair is incompatible. Restore the pair from a trusted backup
+or choose a new name and title. Use this repository's installer for managed
+links.
 
 **Migrating personal files and rolling back**
 

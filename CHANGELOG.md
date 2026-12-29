@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 - Scope Architect coordination and protect launcher repairs
+
+Architect could miss the limits of a continuing mandate or leave a review
+unassigned. Pin Skills `f5acba2` for architecture-profile 1.9.0 and
+agent-role-tools 1.5.0. Architect checks the user's current authorization
+for each cross-chat action and verifies final review coverage and delivery.
+Standalone setup rejects incompatible Architect prompt and launcher pairs
+before writing. The four other role prompts, Desktop and CLI launch behavior
+and standalone skills pin are unchanged.
+
 ## 2026-12-29 - Assign review and delivery responsibilities
 
 Shared work could be reported complete with a missing review or unpublished
