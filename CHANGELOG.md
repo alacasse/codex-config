@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 - Keep the native Desktop base for all five built-in roles
+
+Four specialist launchers still replaced the model base. Pin Skills
+`d0e0777` for agent-role-tools 1.6.0, architecture-profile 1.10.0,
+teacher-profile, researcher-profile and challenger-profile 1.2.0, and
+experimenter-profile 1.1.0. New Desktop chats receive the revised built-in
+roles as retained developer messages, including renamed variants. Shortcuts
+record their source for repairs. CLI profiles and custom prompts keep base
+delivery. The standalone skills pin and project actions are unchanged.
+
 ## 2026-12-29 - Scope Architect coordination and protect launcher repairs
 
 Architect could miss the limits of a continuing mandate or leave a review

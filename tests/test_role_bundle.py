@@ -8,7 +8,7 @@ from scripts import architect_bundle as bundle
 
 
 def test_complete_release_inventory():
-    assert bundle.REVISION == "f5acba28966a0d7bec727b0e8682b241315b6061"
+    assert bundle.REVISION == "d0e0777c672f8a073ec5726fc13bd96ca0c1b2c2"
     assert set(bundle.FEATURES) == {
         bundle.FEATURE,
         bundle.TEACHER,
@@ -34,11 +34,11 @@ def test_complete_release_inventory():
     assert "skills/agent-role-setup/assets/delegation.md" in bundle.SHA256
 
 
-def test_only_architect_has_a_specialized_desktop_launcher():
-    standard = bundle.SHA256["skills/agent-role-setup/scripts/role_setup/launch.py"]
-    for role in bundle.ROLES.values():
-        launcher = bundle.SHA256[f"bin/codex-{role}"]
-        assert (launcher != standard) == (role == "architect")
+def test_all_builtins_share_a_desktop_launcher_distinct_from_the_custom_template():
+    custom = bundle.SHA256["skills/agent-role-setup/scripts/role_setup/launch.py"]
+    builtins = {bundle.SHA256[f"bin/codex-{role}"] for role in bundle.ROLES.values()}
+    assert len(builtins) == 1
+    assert custom not in builtins
 
 
 def test_role_profiles_keep_workspace_defaults_and_builtin_prompts():

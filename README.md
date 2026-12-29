@@ -64,12 +64,15 @@ repository. The separate `global/AGENTS.md` is installed as the Codex-home
 
 The default install also makes the optional `architect` configuration profile
 available. Installing it does not activate it or change the ordinary Codex
-configuration. The CLI profile replaces the model's base instructions.
-New Architect chats opened by the Linux Desktop launcher keep the native
-base and receive the role as a separate developer message. Both use a
-workspace-write sandbox for explicitly requested design artifacts. The model, reasoning effort, service tier, approval
-policy, and other defaults are inherited from the personal configuration unless
-a higher-precedence setting overrides them.
+configuration. All five built-in roles keep the native model base and
+independent developer instructions in new Linux Desktop chats. The launcher
+delivers the role as a retained developer message. CLI profiles still use
+the role as the model's base. Existing chats keep their original instructions.
+
+The bundled profiles use a workspace-write sandbox. Architect uses it for
+explicitly requested design artifacts. The model, reasoning effort, service
+tier, approval policy and other defaults come from personal configuration
+unless a higher-precedence setting overrides them.
 
 ```bash
 ./install.sh --feature architecture-profile --dry-run
@@ -171,18 +174,19 @@ use subagents within its mandate. They report only to their lead and may
 neither delegate further nor access other chats. Only Architect can
 coordinate conversations under an explicit user mandate.
 
-Custom roles and variants stay separate. In the setup skill, renaming a
-built-in keeps the shared instructions. A custom `--prompt` supplies the
-entire base instead. Each `--extra-prompt` appends a snapshot in argument
-order. Adding a local action can preserve a recognized prior snapshot.
-Use a distinct name and title to compare versions.
+In standalone setup, a renamed `--builtin` keeps the original role's shared
+instructions and Desktop delivery. A custom `--prompt FILE` supplies the
+entire base even under a built-in name. Each `--extra-prompt` appends a
+snapshot in argument order. New shortcuts record the original `--builtin`
+selector or `--prompt FILE` without storing a custom file path.
 
-For standalone Architect setup, a recognized prompt delivered as a retained
-Desktop message can have its missing launcher recreated. Older prompts that
-replaced the model base require their matching launcher. Setup stops before
-writing if the pair is incompatible. Restore the pair from a trusted backup
-or choose a new name and title. Use this repository's installer for managed
-links.
+For repairs, reuse the original source and ordered extras. Setup preserves
+recognized older prompt and launcher pairs and leaves old shortcuts unmarked.
+It can recreate a missing launcher for a recognized retained-message prompt.
+An older built-in prompt that replaced the base needs its original launcher.
+If the pair is incompatible, setup stops before writing. If an unmarked
+shortcut leaves the source uncertain, restore a trusted backup or choose a
+distinct name and title. Use this repository's installer for managed links.
 
 **Migrating personal files and rolling back**
 
@@ -299,17 +303,17 @@ the installed profile and checks the prompt, permissions and project before
 `thread/start`. It defaults `features.skill_catalog_deltas` to `true` for this
 RPC only, respecting an explicit opt-out. It never starts a user turn.
 
-Architect sends only the sandbox and catalog settings at creation. An active
+For each built-in, the launcher omits the base file at creation. An active
 `model_instructions_file` conflicts with the native base. After naming the
-thread, the launcher persists the full role once via `thread/inject_items`
-as a developer message with `alwaysInThread`. Other roles still use the base
-file and a profile marker. The launcher waits for successful injection and
-server shutdown before opening the link. On failure, a thread may already
-exist. Do not repeat creation automatically.
+thread, the launcher sends the full role and any extras in one developer
+message via `thread/inject_items` with `alwaysInThread`. Custom prompts use
+the base file and a profile marker. The launcher waits for successful
+injection and server shutdown before opening the link. On failure, a thread
+may already exist. Do not repeat creation automatically.
 
 Offline checks with `/usr/lib/chatgpt/resources/codex` 0.180.0-alpha.5.1 and
-a mock endpoint verified cold resume and a named subagent with and without
-history. Neither child received the retained role. Shared history may
+a mock endpoint verified Architect cold resume and a named subagent with
+and without history. Neither child received the retained role. Shared history may
 still mention it. Include task limits in every assignment. Recheck these
 experimental APIs after Desktop upgrades. A launcher `--check` only checks
 configuration and project selection.
