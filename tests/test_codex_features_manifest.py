@@ -103,7 +103,7 @@ def test_default_and_all_feature_selection() -> None:
     assert "researcher-profile" not in defaults
     assert "challenger-profile" not in defaults
     assert "experimenter-profile" not in defaults
-    assert data["features"]["agent-role-tools"]["version"] == "1.6.0"
+    assert data["features"]["agent-role-tools"]["version"] == "1.7.0"
     roles = [
         "teacher-profile", "researcher-profile", "challenger-profile",
         "experimenter-profile", "architecture-profile",
@@ -123,11 +123,11 @@ def test_global_feature_installs_personal_instructions_and_owner_command() -> No
 
 
 @pytest.mark.parametrize(("role", "name", "version"), [
-    ("architect", "architecture-profile", "1.10.0"),
-    ("teacher", "teacher-profile", "1.2.0"),
-    ("researcher", "researcher-profile", "1.2.0"),
-    ("challenger", "challenger-profile", "1.2.0"),
-    ("experimenter", "experimenter-profile", "1.1.0"),
+    ("architect", "architecture-profile", "1.11.0"),
+    ("teacher", "teacher-profile", "1.3.0"),
+    ("researcher", "researcher-profile", "1.3.0"),
+    ("challenger", "challenger-profile", "1.3.0"),
+    ("experimenter", "experimenter-profile", "1.2.0"),
 ])
 def test_role_links_share_one_independent_pin(role: str, name: str, version: str) -> None:
     data = manifest()

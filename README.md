@@ -74,6 +74,14 @@ explicitly requested design artifacts. The model, reasoning effort, service
 tier, approval policy and other defaults come from personal configuration
 unless a higher-precedence setting overrides them.
 
+On Linux Desktop, ask Architect to set reasoning effort for a specific
+new chat. For example, “Open an empty Researcher chat at xhigh” or
+“Start a high-effort implementation chat to fix the failing parser test.”
+Ordinary assignments use the native `thinking` option. Role launchers
+accept `--effort=low|medium|high|xhigh|max|ultra` where supported by the
+model. An explicit level applies to that chat alone and can be changed
+later. Omitting it or using a standard Run action keeps the default.
+
 ```bash
 ./install.sh --feature architecture-profile --dry-run
 ./install.sh --feature architecture-profile
@@ -302,6 +310,9 @@ embedded [app-server](https://learn.chatgpt.com/docs/app-server). It reads
 the installed profile and checks the prompt, permissions and project before
 `thread/start`. It defaults `features.skill_catalog_deltas` to `true` for this
 RPC only, respecting an explicit opt-out. It never starts a user turn.
+For explicit effort it also sends `model_reasoning_effort` and checks
+`reasoningEffort` in the creation response. If unconfirmed, inspect the
+returned chat link before proceeding. Do not repeat the launch.
 
 For each built-in, the launcher omits the base file at creation. An active
 `model_instructions_file` conflicts with the native base. After naming the

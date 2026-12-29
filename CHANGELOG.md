@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 - Select reasoning effort per Desktop chat
+
+Empty role chats always inherited the default effort. Pin Skills
+`fdb582f` for agent-role-tools 1.7.0, architecture-profile 1.11.0,
+teacher-profile, researcher-profile and challenger-profile 1.3.0,
+and experimenter-profile 1.2.0. Architect now passes the requested
+effort to ordinary assignments and role launches. Each Desktop launcher
+accepts an optional `--effort` and checks the server's response before
+opening the chat. Personal settings and standard Run actions are unchanged.
+
 ## 2026-12-29 - Keep the native Desktop base for all five built-in roles
 
 Four specialist launchers still replaced the model base. Pin Skills
