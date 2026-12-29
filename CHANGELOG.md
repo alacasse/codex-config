@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-28 - Keep the native model base in new Architect Desktop chats
+
+A replacement base carried the parent's Architect instructions into local
+subagents. Pin Skills `1414cd1` for agent-role-tools 1.4.0 and
+architecture-profile 1.8.0. The Linux Desktop launcher now retains the revised
+Architect role in the parent as a developer message. It stops on a conflicting
+base file or rejected injection. The CLI profile still uses the role as its
+base. Other roles keep their prompts and delivery, with the common launcher
+rebuilt from the same release. The standalone skills pin stays unchanged.
+
 ## 2026-12-22 - Request one-time access before restricted Desktop launches
 
 Linux Desktop needs writable Codex home state even for launcher verification.

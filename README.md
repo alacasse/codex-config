@@ -64,9 +64,10 @@ repository. The separate `global/AGENTS.md` is installed as the Codex-home
 
 The default install also makes the optional `architect` configuration profile
 available. Installing it does not activate it or change the ordinary Codex
-configuration. It replaces the selected model's base instructions only for a
-session that selects the profile, and permits workspace writes for explicitly
-requested design artifacts. The model, reasoning effort, service tier, approval
+configuration. The CLI profile replaces the model's base instructions.
+New Architect chats opened by the Linux Desktop launcher keep the native
+base and receive the role as a separate developer message. Both use a
+workspace-write sandbox for explicitly requested design artifacts. The model, reasoning effort, service tier, approval
 policy, and other defaults are inherited from the personal configuration unless
 a higher-precedence setting overrides them.
 
@@ -275,24 +276,26 @@ If opening fails, retry that link with `xdg-open` instead of creating a duplicat
 Use **New chat** for ordinary conversations. To see app-server diagnostics,
 append `--verbose` when launching a new Architect conversation.
 
-This integration targets Linux Desktop 26.1209.22210 with Python 3.11+,
-`/usr/lib/chatgpt/resources/codex` 0.177.1 and the registered `codex://`
-handler. The embedded [app-server](https://learn.chatgpt.com/docs/app-server)
-does not accept `--profile`. The launcher reads the installed profile, resolves
-the prompt path and passes its two settings to `thread/start`. It rejects
-unsupported profile fields and conflicting project settings. It writes no
-configuration, database or session files directly. To avoid a catalog-format
-transition on Desktop resume, it also defaults `features.skill_catalog_deltas`
-to `true` for this RPC only; an explicit `false` in the effective configuration
-is left untouched, and ordinary chats are unaffected.
+The launcher needs Python 3.11+, the registered `codex://` handler and the
+embedded [app-server](https://learn.chatgpt.com/docs/app-server). It reads
+the installed profile and checks the prompt, permissions and project before
+`thread/start`. It defaults `features.skill_catalog_deltas` to `true` for this
+RPC only, respecting an explicit opt-out. It never starts a user turn.
 
-The launcher names the thread and uses `thread/inject_items` to persist the
-initial context with a model-visible developer message,
-`Configuration profile: architect`. Naming alone lost reasoning effort and
-V2 subagent tools on resume in the tested build. The launcher never calls
-`turn/start`. It waits for its stdio server to exit before opening the link.
-The project API is experimental. After a Desktop upgrade, recheck project
-assignment, base instructions, tools and preferences on the first resumed turn.
+Architect sends only the sandbox and catalog settings at creation. An active
+`model_instructions_file` conflicts with the native base. After naming the
+thread, the launcher persists the full role once via `thread/inject_items`
+as a developer message with `alwaysInThread`. Other roles still use the base
+file and a profile marker. The launcher waits for successful injection and
+server shutdown before opening the link. On failure, a thread may already
+exist. Do not repeat creation automatically.
+
+Offline checks with `/usr/lib/chatgpt/resources/codex` 0.180.0-alpha.5.1 and
+a mock endpoint verified cold resume and a named subagent with and without
+history. Neither child received the retained role. Shared history may
+still mention it. Include task limits in every assignment. Recheck these
+experimental APIs after Desktop upgrades. A launcher `--check` only checks
+configuration and project selection.
 
 ### Distribute Architect to Desktop projects
 

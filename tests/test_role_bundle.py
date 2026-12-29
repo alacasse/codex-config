@@ -8,7 +8,7 @@ from scripts import architect_bundle as bundle
 
 
 def test_complete_release_inventory():
-    assert bundle.REVISION == "bc6c6d8beac5d7da64d910674e485689dab287bc"
+    assert bundle.REVISION == "1414cd11aba52acb901b95c3469aed93b6ad7de9"
     assert set(bundle.FEATURES) == {
         bundle.FEATURE,
         bundle.TEACHER,
@@ -32,6 +32,13 @@ def test_complete_release_inventory():
     for name in ("agent-role-setup", "agent-role-launch"):
         assert f"skills/{name}/SKILL.md" in bundle.SHA256
     assert "skills/agent-role-setup/assets/delegation.md" in bundle.SHA256
+
+
+def test_only_architect_has_a_specialized_desktop_launcher():
+    standard = bundle.SHA256["skills/agent-role-setup/scripts/role_setup/launch.py"]
+    for role in bundle.ROLES.values():
+        launcher = bundle.SHA256[f"bin/codex-{role}"]
+        assert (launcher != standard) == (role == "architect")
 
 
 def test_role_profiles_keep_workspace_defaults_and_builtin_prompts():

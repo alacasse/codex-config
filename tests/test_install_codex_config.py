@@ -867,7 +867,7 @@ def test_architect_upgrade_preserves_conflicts_and_recorded_ownership(
         assert all(path.is_symlink() and not path.exists() for path in paths)
     args = ("--feature", name)
     assert "retarget" in dist.run(home, *args, "--dry-run").stdout
-    assert "1.2.1 (manifest: 1.7.0)" in dist.run(home, "--status").stdout
+    assert "1.2.1 (manifest: 1.8.0)" in dist.run(home, "--status").stdout
     assert state.read_bytes() == before
 
     skill = home / "skills/architect"
