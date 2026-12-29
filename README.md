@@ -97,6 +97,13 @@ Start a normal implementation session with `codex` (without the profile).
 Architect is your primary design partner. Use ordinary collaboration mode for
 open-ended design, research, code and diff review, examples and documentation.
 
+Before handing off implementation, Architect resolves essential design
+choices and describes what users or callers should observe. When a plausible
+solution could miss the goal, the brief includes a case that exposes the
+difference and its original reference where available. Architect follows
+that case through the integrated result against the original request and
+any approved scope changes.
+
 Design approval alone starts no work. With your explicit authorization to
 delegate implementation, Architect uses separate normal Codex chats by
 default. This includes small code edits, skeleton and prototype

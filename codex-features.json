@@ -55,11 +55,11 @@
       ]
     },
     "agent-role-tools": {
-      "version": "1.7.0",
+      "version": "1.7.1",
       "description": "Shared role setup and launch skills from Skills."
     },
     "architecture-profile": {
-      "version": "1.11.0",
+      "version": "1.12.0",
       "requires": ["agent-role-tools"],
       "description": "Architect CLI profile, Desktop launcher and launch skill from Skills."
     },

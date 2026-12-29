@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 - Carry the original case through Architect handoffs
+
+A handoff could leave essential choices unresolved or lose the example that
+showed why a change mattered. Pin Skills `74de249` for architecture-profile
+1.12.0. Architect now resolves those choices before delegating and checks
+the integrated result against the original need. Agent-role-tools 1.7.1
+recognizes the previous Architect snapshot during standalone repairs.
+The other role prompts, launchers and standalone skills pin are unchanged.
+
 ## 2026-12-29 - Select reasoning effort per Desktop chat
 
 Empty role chats always inherited the default effort. Pin Skills
