@@ -648,15 +648,19 @@ def test_install_converges_metadata_for_a_version_only_upgrade() -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.symlink_to(REPO_ROOT / link["source"])
 
-        completed = run_installer(
-            codex_home,
-            "--manifest",
-            str(manifest_path),
-            "--feature",
-            "global-instructions",
-        )
+        args = ("--manifest", str(manifest_path), "--feature", "global-instructions")
+        original_state = state_path.read_bytes()
+        preview = run_installer(codex_home, *args, "--dry-run")
+        assert preview.returncode == 0, preview.stderr
+        assert "global-instructions 98.0.0 -> 99.0.0" in preview.stdout
+        assert state_path.read_bytes() == original_state
 
+        completed = run_installer(codex_home, *args)
         assert completed.returncode == 0, completed.stderr
+        for link in feature["links"]:
+            target = codex_home / link["target"]
+            assert target.is_symlink()
+            assert target.resolve() == (REPO_ROOT / link["source"]).resolve()
         state = json.loads(state_path.read_text(encoding="utf-8"))
         assert state["features"]["global-instructions"] == {
             "version": feature["version"],

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 - Assign review and delivery responsibilities
+
+Shared work could be reported complete with a missing review or unpublished
+changes. Global instructions 3.13.0 assign reviews to each implementation
+lead unless the coordinator explicitly takes one over. The coordinator checks
+interactions and final review coverage. One lead per checkout handles
+authorized delivery, verifies remote commits and reports anything left local
+up front. Distribution and activation have separate checks when relevant.
+
 ## 2026-12-28 - Keep the native model base in new Architect Desktop chats
 
 A replacement base carried the parent's Architect instructions into local

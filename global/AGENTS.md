@@ -101,15 +101,33 @@ When reporting delegated reviews, synthesize their findings into a single
 user-facing verdict. Distinguish blockers from independent follow-ups rather
 than forwarding ambiguous observations without a recommendation.
 
-For non-trivial code or behavioral configuration changes, obtain an independent
-review from a separate reviewer agent before reporting completion, especially
-when APIs, concurrency, persistence, security, or multiple components are affected.
-For small, low-risk changes, use proportionate validation without requiring a
-separate review. Review the final diff, address actionable findings, and request
-a follow-up review only when fixes materially change the reviewed behavior.
-If delegation or a required review is unavailable, report that limitation
-explicitly. Follow a task-specific user instruction to work without subagents
-when given.
+Each implementation lead obtains an independent `reviewer` review for
+non-trivial code or behavioral configuration changes and the additional
+`import_topology_reviewer` review when applicable. Responsibility transfers
+only when the coordinator explicitly takes over a specific review. For small,
+low-risk changes, use proportionate validation without requiring a separate
+review.
+
+Address actionable findings. After edits, obtain newly applicable reviews
+and request follow-up only for materially affected areas. Before reporting
+completion, the coordinator (or sole lead) checks interactions across changes
+and verifies that required reviews cover the final diff. Respect explicit
+user instructions to work without subagents. Report unavailable delegation.
+If a required review is missing, name the gap and report otherwise finished
+work as ready for review.
+
+## Delivery
+
+One lead coordinates delivery per shared checkout. After required checks and
+reviews pass, push to the agreed branch when authorized. Respect local-only
+requests, branch protections and separate release requirements. Verify that
+the intended remote branch contains the delivered commit in each affected
+repository, including any separate documentation repository you changed.
+
+Lead with anything left local and why. Report each repository, branch,
+revision and remote status. Where relevant, check the distribution pin
+against the published revision. If activation was requested, verify the
+installed files and launch path separately.
 
 ## Context efficiency
 
